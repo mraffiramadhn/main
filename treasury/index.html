@@ -789,9 +789,11 @@ $('exportPaymentPdf').onclick=()=>{
 };
 $('exportCsv').onclick=()=>{
  if(!requireExportAccess())return;const rows=[['ID Transaksi','Tanggal','Jenis','Kategori','Akun / Metode','Nominal','Catatan'],...state.transactions.slice().sort(compareTransactionsNewestFirst).map(t=>[t.transactionId||'',t.date,t.type==='income'?'Pemasukan':t.type==='expense'?'Pengeluaran':'Transfer',t.category,t.type==='transfer'?(t.fromAccount==='cash'?'Tunai → Rekening':'Rekening → Tunai'):(t.account==='bank'?'Rekening':'Tunai'),t.amount,t.note||''])];const csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');download(csv,'treasury-mutasi-'+today()+'.csv','text/csv;charset=utf-8;')};
-$('exportPdf').onclick=()=>{
+$('exportPdf').onclick=async()=>{
  if(!requireExportAccess())return;
- const transactions=state.transactions.slice().sort(compareTransactionsNewestFirst);
+ let exportState=state;
+ try{const latest=await withTimeout(sb.from('treasury_state').select('payload,updated_at').eq('id',true).maybeSingle(),10000,'Memuat semua transaksi untuk PDF');if(latest.error)throw latest.error;if(latest.data?.payload)exportState=normalize(latest.data.payload);else throw new Error('Data Treasury tidak ditemukan');}catch(e){alert('Gagal memuat data lengkap untuk ekspor PDF: '+(e.message||e));return}
+ const transactions=(exportState.transactions||[]).slice().sort(compareTransactionsNewestFirst);
  if(!window.jspdf?.jsPDF){alert('Fitur PDF belum termuat. Periksa koneksi internet lalu muat ulang halaman.');return}
  if(!transactions.length){alert('Belum ada mutasi kas untuk diekspor.');return}
  const {jsPDF}=window.jspdf;
@@ -807,7 +809,7 @@ $('exportPdf').onclick=()=>{
  const chronological=transactions.slice().reverse();
  const totalIncome=transactions.filter(t=>t.type==='income').reduce((sum,t)=>sum+Number(t.amount||0),0);
  const totalExpense=transactions.filter(t=>t.type==='expense').reduce((sum,t)=>sum+Number(t.amount||0),0);
- const endingBalance=Number(state.cash||0)+Number(state.bank||0);
+ const endingBalance=Number(exportState.cash||0)+Number(exportState.bank||0);
  const openingBalance=endingBalance-totalIncome+totalExpense;
  const oldestDate=chronological[0]?.date;
  const newestDate=transactions[0]?.date;
@@ -823,7 +825,7 @@ $('exportPdf').onclick=()=>{
  doc.setFont('helvetica','bold');doc.setFontSize(14);doc.setTextColor(35,85,135);
  doc.text('LAPORAN MUTASI KAS',14,16);
  doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(75,85,99);
- doc.text((state.className||'Kas Kelas X1')+' · Periode '+periodLabel,14,22);
+ doc.text((exportState.className||'Kas Kelas X1')+' · Periode '+periodLabel,14,22);
  const nowExport=new Date(),parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jakarta',day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(nowExport),part=k=>parts.find(p=>p.type===k)?.value||'',exportStamp=part('day')+'/'+part('month')+'/'+part('year').slice(-2)+' '+part('hour')+':'+part('minute')+':'+part('second');
   doc.text('Diekspor: '+exportStamp,14,27);
 
