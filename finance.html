@@ -128,7 +128,7 @@ async function authenticate(mode){
  const button=document.getElementById(mode==='login'?'loginBtn':'signupBtn');button.disabled=true;
  setAuthStatus(mode==='login'?'Sedang login…':'Sedang membuat akun…');
  try{
-  const captchaToken=await window.ramaTurnstile.getToken();const result=mode==='login'?await supabaseClient.auth.signInWithPassword({email,password,captchaToken}):await supabaseClient.auth.signUp({email,password,options:{emailRedirectTo:'https://mraffiramadhn.github.io/main/finance.html',captchaToken}});window.ramaTurnstile.reset();
+  const captchaToken=await window.ramaTurnstile.getToken();const result=mode==='login'?await supabaseClient.auth.signInWithPassword({email,password,options:{captchaToken}}):await supabaseClient.auth.signUp({email,password,options:{emailRedirectTo:'https://mraffiramadhn.github.io/main/finance.html',captchaToken}});window.ramaTurnstile.reset();
   if(result.error)throw result.error;
   if(mode==='signup'&&!result.data.session){setAuthStatus('Akun dibuat. Periksa email untuk konfirmasi, lalu login setelah konfirmasi.');return}
   currentUser=result.data.user;if(currentUser)await startCloudSession();
