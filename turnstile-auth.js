@@ -1,6 +1,6 @@
 (() => {
   const SITE_KEY = '0x4AAAAAAGi07q70VpvkcDTf';
-  let widgetId = null, token = '', loading = null, waiters = [];
+  let widgetId = null, token = '', loading = null, loadError = null, waiters = [];
   const settle = (error, value) => waiters.splice(0).forEach(({resolve,reject}) => error ? reject(error) : resolve(value));
   const load = () => {
     if (window.turnstile) return Promise.resolve();
@@ -33,6 +33,7 @@
       });
     } catch (error) {
       const note = document.getElementById('turnstile-status');
+      loadError = error;
       if (note) note.textContent = error.message;
     }
   }
@@ -40,6 +41,7 @@
     init,
     async getToken() {
       await init();
+      if (!window.turnstile) throw loadError || new Error('Cloudflare Turnstile belum siap. Muat ulang halaman.');
       if (token) return token;
       return new Promise((resolve, reject) => {
         const timer = setTimeout(() => {
