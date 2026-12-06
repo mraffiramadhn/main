@@ -99,7 +99,7 @@ $('resetForm').addEventListener('submit',async e=>{
   setStatus('resetStatus','Jika email tersebut terdaftar, tautan reset password akan dikirim. Periksa kotak masuk dan folder spam.','good');
  }catch(err){
   setStatus('resetStatus','Permintaan reset belum dapat diproses: '+(err?.message||'Terjadi kesalahan. Coba lagi nanti.'),'bad');
- }finally{$('resetBtn').disabled=false}
+ }finally{window.ramaTurnstile.reset();$('resetBtn').disabled=false}
 });
 $('verifyBtn').addEventListener('click',async()=>{
  const token=$('otp').value.trim();
@@ -139,7 +139,7 @@ $('signupForm').addEventListener('submit',async e=>{
  }catch(err){
   setStatus('status','Pendaftaran gagal: '+(err?.message||'Terjadi kesalahan.'),'bad');
   $('signupBtn').disabled=false;
- }
+ }finally{window.ramaTurnstile.reset()}
 });
 </script>
 <script>
