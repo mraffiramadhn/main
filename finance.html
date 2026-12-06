@@ -27,7 +27,7 @@ button.secondary,.pill{background:var(--panel2);color:var(--text);border-color:v
 .notice{background:color-mix(in srgb,var(--cyan) 10%,var(--panel));border-color:var(--line);color:var(--text)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
-</head>
+<script src="/turnstile-auth.js" defer></script></head>
 <body><style>
 #authGate{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(5,10,20,.97);backdrop-filter:blur(8px)}
 #authGate .auth-card{width:min(100%,430px);background:#121c2e;border:1px solid #26364e;border-radius:18px;padding:24px;color:#edf4ff;box-shadow:0 24px 80px #0008}
@@ -45,7 +45,7 @@ button.secondary,.pill{background:var(--panel2);color:var(--text);border-color:v
 <h2>Login keuangan pribadi</h2><p>Gunakan akun yang sama di laptop dan HP agar catatan tersimpan di cloud.</p>
 <form id="authForm"><label for="authEmail">Email</label><input id="authEmail" type="email" autocomplete="email" required placeholder="nama@email.com">
 <label for="authPassword">Kata sandi</label><input id="authPassword" type="password" autocomplete="current-password" minlength="6" required placeholder="Minimal 6 karakter">
-<div class="auth-actions"><button type="submit" id="loginBtn">Login</button><button type="button" class="secondary" id="signupBtn">Buat akun</button></div></form>
+<div id="turnstile-widget" style="margin:12px 0"></div><div id="turnstile-status" class="status"></div><div class="auth-actions"><button type="submit" id="loginBtn">Login</button><button type="button" class="secondary" id="signupBtn">Buat akun</button></div></form>
 <div id="authStatus" role="status"></div></div></div><main class="wrap">
 <header class="top"><div><div class="eyebrow">Personal finance</div><h1>Finance Dashboard</h1><p class="sub">Pusat data keuangan pribadi: aset, utang, pemasukan, pengeluaran, dan target.</p></div><div id="cloudBar"><button class="secondary theme-toggle" id="themeToggle" type="button" aria-label="Switch to light theme" aria-pressed="true">☀</button><span class="pill" id="cloudStatus">Cloud belum terhubung</span><button class="secondary" id="logoutBtn" type="button">Logout</button></div></header>
 <div class="notice"><strong>Privasi:</strong> data keuangan disimpan dan disinkronkan ke akun cloud Supabase agar bisa dibuka di perangkat lain. Data kode transaksi dan nomor rekening aset terkunci juga ikut tersimpan di cloud. Gunakan kata sandi kuat, logout di perangkat bersama, dan pertimbangkan untuk tidak mengisi nomor rekening lengkap jika tidak diperlukan.</div>
@@ -128,7 +128,7 @@ async function authenticate(mode){
  const button=document.getElementById(mode==='login'?'loginBtn':'signupBtn');button.disabled=true;
  setAuthStatus(mode==='login'?'Sedang login…':'Sedang membuat akun…');
  try{
-  const result=mode==='login'?await supabaseClient.auth.signInWithPassword({email,password}):await supabaseClient.auth.signUp({email,password,options:{emailRedirectTo:'https://mraffiramadhn.github.io/main/finance.html'}});
+  const captchaToken=await window.ramaTurnstile.getToken();const result=mode==='login'?await supabaseClient.auth.signInWithPassword({email,password},{captchaToken}):await supabaseClient.auth.signUp({email,password,options:{emailRedirectTo:'https://mraffiramadhn.github.io/main/finance.html',captchaToken}});window.ramaTurnstile.reset();
   if(result.error)throw result.error;
   if(mode==='signup'&&!result.data.session){setAuthStatus('Akun dibuat. Periksa email untuk konfirmasi, lalu login setelah konfirmasi.');return}
   currentUser=result.data.user;if(currentUser)await startCloudSession();
