@@ -672,7 +672,7 @@ async function performLogin(){
  if(!email||!password)return;
  loginInProgress=true;button.disabled=true;setStatus('authStatus','Memeriksa akun…');
  try{
-  const captchaToken=await window.ramaTurnstile.getToken();const {data,error}=await withTimeout(sb.auth.signInWithPassword({email,password},{captchaToken}),10000,'Login');window.ramaTurnstile.reset();
+  const captchaToken=await window.ramaTurnstile.getToken();const {data,error}=await withTimeout(sb.auth.signInWithPassword({email,password,captchaToken}),10000,'Login');window.ramaTurnstile.reset();
   if(error){setStatus('authStatus','Login gagal: '+error.message);return}
   currentUser=data.user;
   const role=await withTimeout(checkUserRole(currentUser),5000,'Pemeriksaan role');
@@ -683,7 +683,7 @@ async function performLogin(){
   $('loginBox').classList.remove('open');
   const loadedOk=await loadState();if(!loadedOk){setStatus('authStatus','Data Treasury belum berhasil dimuat. Login ditahan; data tidak diubah.');return}const weeksChanged=ensureUpcomingWeeks();const idsChanged=ensureTransactionIds();if(weeksChanged||idsChanged)await persist();else render();
  }catch(e){setStatus('authStatus','Gagal memuat akses bendahara: '+(e?.message||String(e)))}
- finally{loginInProgress=false;button.disabled=false}
+ finally{window.ramaTurnstile.reset();loginInProgress=false;button.disabled=false}
 }
 function isAutofilled(input){
  try{return input.matches(':autofill')||input.matches(':-webkit-autofill')}catch(e){return false}
