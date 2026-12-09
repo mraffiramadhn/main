@@ -177,3 +177,22 @@ body.treasury-branch .theme-toggle{min-width:40px!important;min-height:40px!impo
     grid-column: 1 / -1 !important;
   }
 }
+
+/* Authentication gate — higher specificity than responsive grid rules.
+   A guest sees only the login card; authenticated layout rules remain unchanged. */
+body.auth-locked.treasury-main .top,
+body.auth-locked.treasury-main #summaryStats,
+body.auth-locked.treasury-main .stats-flow,
+body.auth-locked.treasury-main .layout,
+body.auth-locked.treasury-main .footer {
+  display: none !important;
+}
+
+/* Preserve the native hidden contract even when component styles use display:grid/flex. */
+body.treasury-main [hidden] {
+  display: none !important;
+}
+
+body.auth-locked.treasury-main #loginBox {
+  display: block !important;
+}
