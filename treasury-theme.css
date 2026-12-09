@@ -1,0 +1,56 @@
+/* RamaSpace Treasury shared visual system — Warm Sand / Charcoal Slate.
+   Shared across Treasury, LSH, access, audit, and account-flow pages.
+   Visual-only: does not alter data, permissions, or business logic. */
+:root{
+ color-scheme:light;
+ --bg-base:#EFE8DD;--bg-surface:#F7F3EC;--bg-elevated:#FCF9F4;--bg-subtle:#E5DDD0;--bg-hover:#DCD2C2;
+ --text-primary:#303841;--text-secondary:#4C5662;--text-muted:#6E7782;
+ --border-subtle:#DFD6C7;--border-strong:#C5B9A6;
+ --btn-primary-bg:#303841;--btn-primary-text:#EFE8DD;--btn-primary-hover:#21272E;
+ --status-success-text:#1E6F50;--status-success-bg:#DCECE2;--status-success-border:#B6D7C3;
+ --status-danger-text:#A8383B;--status-danger-bg:#F3DCDC;--status-danger-border:#E2B8B8;
+ --status-info-text:#2C5E8A;--status-info-bg:#DCE6EF;--status-info-border:#B8CDE0;
+ --bg:var(--bg-base);--panel:var(--bg-surface);--panel2:var(--bg-subtle);--line:var(--border-subtle);
+ --text:var(--text-primary);--muted:var(--text-muted);--cyan:#76ABAE;--blue:#2F4A63;
+ --green:var(--status-success-text);--red:var(--status-danger-text);--amber:#987B4B;--accent:#303841;
+}
+html[data-theme="dark"]{
+ color-scheme:dark;
+ --bg-base:#303841;--bg-surface:#39424D;--bg-elevated:#424D59;--bg-subtle:#262D35;--bg-hover:#4A5664;
+ --text-primary:#EFE8DD;--text-secondary:#CFC7BA;--text-muted:#9E988E;
+ --border-subtle:#434E5B;--border-strong:#5B6878;
+ --btn-primary-bg:#EFE8DD;--btn-primary-text:#303841;--btn-primary-hover:#DFD5C5;
+ --status-success-text:#6EE7B7;--status-success-bg:rgba(16,185,129,.14);--status-success-border:rgba(110,231,183,.28);
+ --status-danger-text:#FCA5A5;--status-danger-bg:rgba(239,68,68,.14);--status-danger-border:rgba(252,165,165,.28);
+ --status-info-text:#93C5FD;--status-info-bg:rgba(59,130,246,.14);--status-info-border:rgba(147,197,253,.28);
+ --bg:var(--bg-base);--panel:var(--bg-surface);--panel2:var(--bg-subtle);--line:var(--border-subtle);
+ --text:var(--text-primary);--muted:var(--text-muted);--cyan:#76ABAE;--blue:#CFC7BA;
+ --green:var(--status-success-text);--red:var(--status-danger-text);--amber:#E7C88F;--accent:#895451;
+}
+body.treasury-branch{background:var(--bg-base)!important;color:var(--text-primary)!important;font-family:"Plus Jakarta Sans",Inter,system-ui,-apple-system,"Segoe UI",sans-serif!important;transition:background .2s,color .2s}
+body.treasury-branch .panel,body.treasury-branch .stat,body.treasury-branch .card,body.treasury-branch .loginbox{background:var(--bg-surface)!important;color:var(--text-primary)!important;border:1px solid var(--border-subtle)!important;box-shadow:0 4px 14px -2px rgba(48,56,65,.09)!important}
+html[data-theme="dark"] body.treasury-branch .panel,html[data-theme="dark"] body.treasury-branch .stat,html[data-theme="dark"] body.treasury-branch .card,html[data-theme="dark"] body.treasury-branch .loginbox{box-shadow:0 4px 16px -2px rgba(15,19,24,.28)!important}
+body.treasury-branch .top,body.treasury-branch header{color:var(--text-primary)}
+body.treasury-branch h1,body.treasury-branch h2,body.treasury-branch h3,body.treasury-branch strong{color:var(--text-primary)}
+body.treasury-branch .muted,body.treasury-branch .small,body.treasury-branch label,body.treasury-branch footer{color:var(--text-secondary)}
+body.treasury-branch .eyebrow{color:var(--text-muted)}
+body.treasury-branch button{background:var(--bg-subtle)!important;color:var(--text-primary)!important;border:1px solid var(--border-strong)!important;border-radius:10px;font-weight:650}
+body.treasury-branch button.primary,body.treasury-branch button[type="submit"],body.treasury-branch .export-btn{background:var(--btn-primary-bg)!important;color:var(--btn-primary-text)!important;border-color:var(--btn-primary-bg)!important}
+body.treasury-branch button:hover:not(:disabled){border-color:var(--cyan)!important}
+body.treasury-branch input,body.treasury-branch select,body.treasury-branch textarea{background:var(--bg-elevated)!important;color:var(--text-primary)!important;border:1px solid var(--border-strong)!important}
+body.treasury-branch input::placeholder,body.treasury-branch textarea::placeholder{color:var(--text-muted)!important}
+body.treasury-branch input:focus,body.treasury-branch select:focus,body.treasury-branch textarea:focus{outline:2px solid color-mix(in srgb,var(--cyan) 35%,transparent);outline-offset:2px;border-color:var(--cyan)!important}
+body.treasury-branch a{color:var(--blue)}
+body.treasury-branch .notice{background:var(--bg-subtle)!important;color:var(--text-secondary)!important;border-color:var(--cyan)!important}
+body.treasury-branch .status{color:var(--text-secondary)}
+body.treasury-branch .tablewrap{border:1px solid var(--border-subtle);border-radius:10px;background:var(--bg-elevated)}
+body.treasury-branch table{color:var(--text-secondary)}
+body.treasury-branch th{background:var(--bg-subtle)!important;color:var(--text-primary)!important;border-color:var(--border-subtle)!important}
+body.treasury-branch td{color:var(--text-secondary);border-color:var(--border-subtle)!important}
+body.treasury-branch tr:hover td{background:var(--bg-hover)!important}
+body.treasury-branch .badge,body.treasury-branch .pill{border-color:var(--border-strong)}
+body.treasury-branch .ok,body.treasury-branch .success{color:var(--status-success-text)!important}
+body.treasury-branch .bad,body.treasury-branch .error{color:var(--status-danger-text)!important}
+body.treasury-branch .pending{color:var(--amber)!important}
+body.treasury-branch .theme-toggle{min-width:40px!important;min-height:40px!important;padding:8px 12px!important;background:var(--bg-subtle)!important;color:var(--text-primary)!important;border:1px solid var(--border-strong)!important;border-radius:10px!important}
+@media(max-width:700px){body.treasury-branch .theme-toggle{min-height:36px!important;padding:7px 10px!important}}
