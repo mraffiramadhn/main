@@ -686,6 +686,28 @@ body.modal-open{overflow:hidden}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 
+
+/* Final contrast and legacy-selector normalization */
+.top-actions a{background:var(--bg-elevated)!important;border-color:var(--border-strong)!important;color:var(--text-primary)!important}
+.top-actions a:hover{background:var(--bg-hover)!important;border-color:var(--border-strong)!important}
+.top-actions .pill{background:var(--bg-subtle)!important;border-color:var(--border-subtle)!important;color:var(--text-secondary)!important}
+html[data-theme="dark"] body{background:var(--bg-base)!important;color:var(--text-primary)!important}
+html[data-theme="dark"] .stat,html[data-theme="dark"] .panel{background:var(--bg-surface)!important;border-color:var(--border-subtle)!important;color:var(--text-primary)!important;box-shadow:var(--shadow-card)!important}
+html[data-theme="dark"] .panel h2,html[data-theme="dark"] .top h1,html[data-theme="dark"] .stat .value,html[data-theme="dark"] label{color:var(--text-primary)!important}
+html[data-theme="dark"] .sub,html[data-theme="dark"] .muted,html[data-theme="dark"] .stat .label,html[data-theme="dark"] .stat .hint,html[data-theme="dark"] .panel-head p,html[data-theme="dark"] .footer,html[data-theme="dark"] .notice,html[data-theme="dark"] .check{color:var(--text-secondary)!important}
+html[data-theme="dark"] th{background:var(--bg-subtle)!important;color:var(--text-primary)!important}
+html[data-theme="dark"] td{color:var(--text-secondary)!important}
+html[data-theme="dark"] button.primary,html[data-theme="dark"] .week-tab.active,html[data-theme="dark"] .primary-button{background:var(--btn-primary-bg)!important;color:var(--btn-primary-text)!important;border-color:var(--btn-primary-bg)!important}
+html[data-theme="dark"] button.primary:hover,html[data-theme="dark"] .primary-button:hover{background:var(--btn-primary-hover)!important}
+html[data-theme="dark"] .top-actions a,html[data-theme="dark"] .top-actions a:hover{background:var(--bg-elevated)!important;border-color:var(--border-strong)!important;color:var(--text-primary)!important}
+html[data-theme="dark"] .top-actions .pill{background:var(--bg-subtle)!important;border-color:var(--border-subtle)!important;color:var(--text-secondary)!important}
+html[data-theme="dark"] #paymentRows .tablewrap tr{background:var(--bg-elevated)!important;border-color:var(--border-subtle)!important;box-shadow:none!important}
+html[data-theme="dark"] #paymentRows .tablewrap td,html[data-theme="dark"] #paymentRows .tablewrap td:first-child{color:var(--text-primary)!important;border-bottom-color:var(--border-subtle)!important}
+html[data-theme="dark"] #paymentRows .tablewrap td:before{color:var(--text-muted)!important}
+html[data-theme="dark"] #paymentRows .paid{background:var(--status-success-bg)!important;color:var(--status-success-text)!important;border:1px solid var(--status-success-border)!important}
+html[data-theme="dark"] #paymentRows .unpaid{background:var(--status-danger-bg)!important;color:var(--status-danger-text)!important;border:1px solid var(--status-danger-border)!important}
+#txRows .income{color:var(--status-success-text)!important}#txRows .expense{color:var(--status-danger-text)!important}
+
 </style><script src="/turnstile-auth.js" defer></script></head>
 <body><main class="wrap">
 <header class="top"><div class="header-brand"><span class="superadmin-badge" id="superadminBadge" hidden>SUPERADMIN TREASURY</span><div class="eyebrow">CLASS FINANCE · TRANSPARENT & ACCOUNTABLE</div><h1>Treasury <span id="classTitle">X1</span></h1><div class="sub">Pusat transparansi kas kelas · pengelolaan terbatas, informasi terbuka</div></div><div class="header-tools"><div class="header-meta"><span id="headerDate"></span><span id="headerPeriod">Periode berjalan</span></div><div class="top-actions"><span class="pill" id="connection">Menghubungkan…</span><a id="lshMenu" href="/lsh-treasury/" style="display:none;color:var(--cyan);align-self:center">Laporan Saldo Harian</a><a id="notificationsMenu" href="/treasury/notifications.html" style="display:none;color:var(--cyan);align-self:center">Email & Tagihan</a><a id="accessMenu" href="/access.html" style="display:none;color:var(--cyan);align-self:center">Kelola akses</a><a id="auditMenu" href="/audit.html" style="display:none;color:var(--cyan);align-self:center">Log aktivitas</a><button id="loginToggle">Login bendahara</button><button id="logoutBtn" style="display:none">Keluar</button><button id="themeToggle" class="theme-toggle" type="button" aria-label="Switch to light theme" aria-pressed="true"><span id="themeIcon" aria-hidden="true">☀</span></button></div></div></header>
@@ -1063,7 +1085,7 @@ $('exportPdf').onclick=async()=>{
 };
 function showToast(message){const toast=$('toast');if(!toast)return;toast.textContent=message;toast.classList.add('show');clearTimeout(window.__treasuryToastTimer);window.__treasuryToastTimer=setTimeout(()=>toast.classList.remove('show'),2800)}
 function closePreview(){const modal=$('previewModal');modal.classList.remove('open');modal.setAttribute('aria-hidden','true');document.body.classList.remove('modal-open')}
-$('previewMutasi').onclick=()=>{const table=$('transactionPanel').querySelector('.tablewrap table');if(!table)return;const clone=table.cloneNode(true);clone.querySelectorAll('.editoronly').forEach(el=>el.remove());$('previewTableContainer').replaceChildren(clone);const modal=$('previewModal');modal.classList.add('open');modal.setAttribute('aria-hidden','false');document.body.classList.add('modal-open')};
+$('previewMutasi').onclick=()=>{const priorSize=txPageSize,priorPage=txPage;txPageSize='all';txPage=1;render();const table=$('transactionPanel').querySelector('.tablewrap table');if(table){const clone=table.cloneNode(true);clone.querySelectorAll('.editoronly').forEach(el=>el.remove());$('previewTableContainer').replaceChildren(clone)}txPageSize=priorSize;txPage=priorPage;render();const modal=$('previewModal');modal.classList.add('open');modal.setAttribute('aria-hidden','false');document.body.classList.add('modal-open')};
 $('closePreview').onclick=closePreview;$('closePreviewBottom').onclick=closePreview;
 $('previewModal').addEventListener('click',event=>{if(event.target===$('previewModal'))closePreview()});
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&$('previewModal').classList.contains('open'))closePreview()});
