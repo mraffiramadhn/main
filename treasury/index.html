@@ -1043,18 +1043,18 @@ body.auth-locked #loginBox .status{margin-top:12px}
 
 @media(min-width:1024px){#loginToggle{font-size:12px!important;font-weight:600!important;padding:7px 11px!important;min-height:34px!important;line-height:1.2!important}#loginBtn{font-size:12px!important;padding:8px 14px!important;min-height:36px!important;line-height:1.2!important}}#loginBox h2{font-weight:800!important;text-transform:none;letter-spacing:-.02em}
 
-/* Main balance hierarchy: cash / combined total / bank */
-.stats-primary{grid-template-columns:minmax(0,1fr) minmax(0,1.12fr) minmax(0,1fr);align-items:stretch}
-.stats-primary .stat{min-height:142px}
-.stats-primary .stat-total{border-color:rgba(94,234,212,.48);background:linear-gradient(145deg,#173448,#11283a);text-align:center;transform:scale(1.025);box-shadow:0 12px 30px rgba(0,0,0,.16)}
+/* Balance summary: one full-width total card, followed by two side-by-side balances */
+.stats-primary{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+.stats-primary .stat{min-height:120px}
+.stats-primary .stat-total{grid-column:1/-1;min-height:142px;border-color:rgba(94,234,212,.48);background:linear-gradient(145deg,#173448,#11283a);text-align:center;box-shadow:0 12px 30px rgba(0,0,0,.16)}
 .stats-primary .stat-total .label{color:var(--cyan)}
-.stats-primary .stat-total .value{font-size:clamp(25px,2.5vw,34px)}
+.stats-primary .stat-total .value{font-size:clamp(27px,3vw,36px)}
 .stats-flow{grid-template-columns:repeat(2,minmax(0,1fr));margin:0 0 20px}
 .stats-flow .stat{min-height:112px}
 @media(max-width:600px){
  .stats-primary{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
  .stats-primary .stat{min-height:102px}
- .stats-primary .stat-total{grid-column:1/-1;grid-row:1;transform:none;min-height:112px}
+ .stats-primary .stat-total{grid-column:1/-1;grid-row:1;min-height:112px}
  .stats-primary .stat-total .value{font-size:clamp(23px,6vw,29px)}
  .stats-flow{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:14px}
  .stats-flow .stat{min-height:100px}
@@ -1070,9 +1070,9 @@ body.auth-locked #loginBox .status{margin-top:12px}
 <header class="top"><div class="header-brand"><span class="superadmin-badge" id="superadminBadge" hidden>SUPERADMIN TREASURY</span><div class="eyebrow">CLASS FINANCE · TRANSPARENT & ACCOUNTABLE</div><h1>Treasury <span id="classTitle">X1</span></h1><div class="sub">Pusat transparansi kas kelas · pengelolaan terbatas, informasi terbuka</div></div><div class="header-tools"><div class="header-meta"><span id="headerDate"></span><span id="headerPeriod">Periode berjalan</span><span id="lastUpdated" class="balance-meta" style="display:none"></span></div><div class="top-actions"><span class="pill" id="connection">Menghubungkan…</span><button id="previewMutasi" class="secondary-button" type="button">Preview Data</button><a id="lshMenu" href="/lsh-treasury/" style="display:none;color:var(--cyan);align-self:center">Laporan Saldo Harian</a><a id="notificationsMenu" href="/treasury/notifications.html" style="display:none;color:var(--cyan);align-self:center">Email & Tagihan</a><a id="accessMenu" href="/access.html" style="display:none;color:var(--cyan);align-self:center">Kelola akses</a><a id="auditMenu" href="/audit.html" style="display:none;color:var(--cyan);align-self:center">Log aktivitas</a><button id="loginToggle">Login bendahara</button><button id="logoutBtn" style="display:none">Keluar</button><button id="themeToggle" class="theme-toggle" type="button" aria-label="Switch to light theme" aria-pressed="true"><span id="themeIcon" aria-hidden="true">☀</span></button></div></div></header>
 <section id="loginBox" class="loginbox"><h2 style="margin:0 0 10px;font-weight:800">Akses Bendahara</h2><div class="formgrid"><div class="field full"><label>Email</label><input id="email" type="email" autocomplete="username" placeholder="Email akun bendahara"></div><div class="field full"><label>Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Password akun"></div></div><div id="turnstile-widget" style="margin:12px 0"></div><div id="turnstile-status" class="status"></div><div class="actions"><button class="primary" id="loginBtn">Login</button><button id="cancelLogin">Tutup</button><a href="/register.html" style="align-self:center;color:var(--cyan);font-size:13px">Belum punya akun? Daftar</a></div><div class="status" id="authStatus">Hanya akun yang diberi izin bendahara yang dapat mengedit.</div></section>
 <section class="stats stats-primary" id="summaryStats">
-<div class="stat"><div class="label">SALDO TUNAI</div><div class="value" id="cashBalance">Rp0</div><div class="hint">Kas yang tersedia secara tunai</div></div>
-<div class="stat stat-total"><div class="label">TOTAL SALDO</div><div class="value" id="total">Rp0</div><div class="hint">Gabungan saldo tunai dan rekening</div></div>
-<div class="stat"><div class="label">SALDO REKENING</div><div class="value" id="bankBalance">Rp0</div><div class="hint">Kas yang tersimpan di rekening</div></div>
+<div class="stat stat-total"><div class="label">TOTAL SALDO</div><div class="value" id="total">Rp0</div><div class="hint">Gabungan saldo rekening dan tunai</div></div>
+<div class="stat"><div class="label">TOTAL REK</div><div class="value" id="bankBalance">Rp0</div><div class="hint">Saldo yang tersimpan di rekening</div></div>
+<div class="stat"><div class="label">TOTAL CASH</div><div class="value" id="cashBalance">Rp0</div><div class="hint">Saldo kas yang tersedia secara tunai</div></div>
 <div hidden><span id="completion">0%</span><span id="completionHint"></span><span id="netCashflow"></span><div class="progress"><span id="progressBar"></span></div></div>
 </section>
 <section class="stats stats-flow" aria-label="Ringkasan arus kas">
