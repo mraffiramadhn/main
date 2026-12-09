@@ -196,3 +196,30 @@ body.treasury-main [hidden] {
 body.auth-locked.treasury-main #loginBox {
   display: block !important;
 }
+
+/* Treasury main page — consistent button text sizing and breathing room. */
+body.treasury-main button{
+  font-size:12px!important;
+  line-height:1.3!important;
+  padding:8px 14px!important;
+  width:auto!important;
+  max-width:100%!important;
+  box-sizing:border-box!important;
+  white-space:nowrap!important;
+  overflow:visible!important;
+  text-overflow:clip!important;
+  text-align:center!important;
+}
+
+/* Keep controls that are intentionally designed to span their container. */
+@media(max-width:700px){
+  body.treasury-main .top-actions button{
+    width:100%!important;
+  }
+}
+body.treasury-main #rosterForm .actions:has(#payFull) button{
+  width:100%!important;
+}
+body.treasury-main #rosterForm #submitPayment{
+  width:100%!important;
+}
