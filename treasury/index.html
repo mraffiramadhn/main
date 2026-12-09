@@ -1108,6 +1108,39 @@ body.auth-locked #cancelLogin{display:none!important}
  .top-actions>#themeToggle{grid-column:span 3!important}
 }
 
+
+
+/* Compact form typography aligned with transaction ID text. */
+#transactionForm input,
+#transactionForm select,
+#transferForm input,
+#transferForm select,
+#transactionSearch input,
+#transactionSearch select{
+ font-size:13px!important;
+ line-height:1.4!important;
+}
+#transactionForm input::placeholder,
+#transferForm input::placeholder,
+#transactionSearch input::placeholder{
+ font-size:13px!important;
+ line-height:1.4!important;
+ opacity:1;
+}
+@media(max-width:640px){
+ #transactionForm input,
+ #transactionForm select,
+ #transferForm input,
+ #transferForm select,
+ #transactionSearch input,
+ #transactionSearch select,
+ #transactionForm input::placeholder,
+ #transferForm input::placeholder,
+ #transactionSearch input::placeholder{
+  font-size:13px!important;
+ }
+}
+
 </style><script src="/turnstile-auth.js" defer></script><link rel="stylesheet" href="/treasury-theme.css?v=4">
 </head>
 <body class="auth-locked treasury-branch"><main class="wrap">
