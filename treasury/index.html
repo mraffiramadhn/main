@@ -1017,19 +1017,14 @@ html[data-theme="light"] input:-webkit-autofill:focus{
 }
 
 
-/* Private Treasury gate: do not render account data before authentication. */
-body.auth-locked #summaryStats,body.auth-locked .stats-flow,body.auth-locked .layout,body.auth-locked .footer{display:none!important}
-body.auth-locked .header-meta{display:none!important}
-body.auth-locked .top-actions a,body.auth-locked #previewMutasi,body.auth-locked #logoutBtn,body.auth-locked #loginToggle,body.auth-locked #connection{display:none!important}
-body.auth-locked .top{min-height:0!important;height:auto!important;margin-bottom:18px!important;padding-bottom:14px!important}
-body.auth-locked .header-tools{display:flex!important;align-items:flex-end!important;justify-content:flex-end!important;min-height:0!important;height:auto!important}
-body.auth-locked .top-actions{display:flex!important;justify-content:flex-end!important;width:auto!important;margin:0!important}
-body.auth-locked #themeToggle{display:inline-flex!important}
-body.auth-locked #cancelLogin{display:none!important}
-body.auth-locked #loginBox{display:block!important;max-width:520px;margin:24px auto 0;padding:22px!important;border-radius:16px}
+/* Login-only gate: show only the authentication panel until access is verified. */
+body.auth-locked .top,body.auth-locked #summaryStats,body.auth-locked .stats-flow,body.auth-locked .layout,body.auth-locked .footer{display:none!important}
+body.auth-locked .wrap{min-height:100vh;min-height:100svh;display:flex;flex-direction:column;justify-content:center}
+body.auth-locked #loginBox{display:block!important;width:100%;max-width:520px;margin:0 auto;padding:22px!important;border-radius:16px}
 body.auth-locked #loginBox h2{font-size:21px;margin-bottom:14px!important}
 body.auth-locked #loginBox .status{margin-top:12px}
-@media(max-width:640px){body.auth-locked .top{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;gap:10px!important}body.auth-locked .header-tools{width:auto!important;flex:0 0 auto!important}body.auth-locked .top-actions{width:auto!important}body.auth-locked #loginBox{margin:20px 0 0;padding:16px!important}}
+body.auth-locked #cancelLogin{display:none!important}
+@media(max-width:640px){body.auth-locked .wrap{padding-top:20px;padding-bottom:20px}body.auth-locked #loginBox{margin:0;padding:16px!important}}
 
 
 .preview-nav{display:flex;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--border-subtle);padding-bottom:10px}
