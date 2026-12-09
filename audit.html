@@ -22,8 +22,7 @@ a{color:var(--blue)}
 .theme-toggle{width:auto!important;min-width:40px;height:40px;padding:8px 12px!important;margin:0!important;border:1px solid var(--line)!important;border-radius:10px!important;background:var(--panel)!important;color:var(--text)!important;font-size:16px;line-height:1;display:inline-flex;align-items:center;justify-content:center}
 .theme-toggle:hover{border-color:var(--cyan)!important}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-</style><script src="/turnstile-auth.js" defer></script><link rel="stylesheet" href="/treasury/theme.css?v=1">
-<link rel="stylesheet" href="/treasury-theme.css?v=1">
+</style><script src="/turnstile-auth.js" defer></script><link rel="stylesheet" href="/treasury-theme.css?v=1">
 </head><body class="treasury-branch"><main class="wrap">
 <header class="top"><div><div class="eyebrow">Treasury X1 · Audit Trail</div><h1>Log Aktivitas</h1><div class="muted">Catatan aktivitas yang tercatat di database.</div></div><div class="actions"><a href="treasury.html">Dashboard kas</a><a href="access.html">Kelola akses</a><button id="logout" class="hidden">Keluar</button><button id="themeToggle" class="theme-toggle" type="button" aria-label="Switch to light theme" aria-pressed="true">☀</button></div></header>
 <section id="loginPanel" class="panel"><h2>Login administrator</h2><p>Log aktivitas hanya dapat dibaca administrator yang diizinkan.</p><div class="grid"><div><label>Email</label><input id="email" type="email" autocomplete="username" placeholder="Email akun"></div><div><label>Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Password akun"></div></div><div id="turnstile-widget" style="margin:12px 0"></div><div id="turnstile-status" class="status"></div><div class="actions"><button id="login" class="primary">Login</button></div><div id="loginStatus" class="status"></div></section>
