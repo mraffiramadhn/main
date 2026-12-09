@@ -73,8 +73,9 @@ tr:last-child td{border-bottom:0}
 :focus-visible{outline:2px solid #3B82F6;outline-offset:3px}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 </style>
+<link rel="stylesheet" href="/treasury-theme.css?v=2">
 </head>
-<body>
+<body class="treasury-branch">
 <div id="accessGate" class="fixed inset-0 z-50 flex items-center justify-center p-5">
  <div class="card w-full max-w-md rounded-2xl p-6 sm:p-8">
   <div class="flex items-center gap-2 text-xs font-bold tracking-[.16em] uppercase muted"><span class="h-2 w-2 rounded-full bg-blue-500"></span> Verifikasi akses</div>
@@ -312,7 +313,7 @@ document.querySelectorAll('[data-download]').forEach(b=>b.addEventListener('clic
 $('modalDownload').addEventListener('click',e=>download(e.currentTarget.dataset.type,e.currentTarget));
 $('closeModal').addEventListener('click',closePreview);$('previewModal').addEventListener('click',e=>{if(e.target===$('previewModal'))closePreview()});document.addEventListener('keydown',e=>{if(e.key==='Escape')closePreview()});
 $('weekSelect').addEventListener('change',e=>{selectedWeek=e.target.value;render()});
-$('themeToggle').addEventListener('click',()=>{const root=document.documentElement,next=root.dataset.theme==='dark'?'light':'dark';root.dataset.theme=next;const icon=$('themeIcon');icon.innerHTML=next==='dark'?'<path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5 8.5 8.5 0 1 0 20.5 14.5Z"/>':'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/>';document.querySelector('meta[name="theme-color"]').content=next==='dark'?'#303841':'#EFE8DD'});
+const applyLkkTheme=theme=>{const root=document.documentElement;root.dataset.theme=theme;const icon=$('themeIcon');icon.innerHTML=theme==='dark'?'<path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5 8.5 8.5 0 1 0 20.5 14.5Z"/>':'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l-1.42-1.42m11.3-11.3 1.42-1.42"/>';document.querySelector('meta[name="theme-color"]').content=theme==='dark'?'#303841':'#EFE8DD'};let savedLkkTheme=null;try{savedLkkTheme=localStorage.getItem('ramaspace-theme')}catch(e){}applyLkkTheme(savedLkkTheme==='light'?'light':'dark');$('themeToggle').addEventListener('click',()=>{const next=document.documentElement.dataset.theme==='dark'?'light':'dark';applyLkkTheme(next);try{localStorage.setItem('ramaspace-theme',next)}catch(e){}});icon.innerHTML=next==='dark'?'<path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5 8.5 8.5 0 1 0 20.5 14.5Z"/>':'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/>';document.querySelector('meta[name="theme-color"]').content=next==='dark'?'#303841':'#EFE8DD'});
 async function enterApp(){
  if(turnstileReady)return;turnstileReady=true;
  $('accessGate').classList.add('hidden');$('app').classList.remove('hidden');
