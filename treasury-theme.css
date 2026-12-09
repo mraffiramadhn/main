@@ -83,8 +83,8 @@ body.treasury-branch .theme-toggle{min-width:40px!important;min-height:40px!impo
 }
 
 
-/* Treasury roster overflow correction — loaded after page-level styles. */
-@media (min-width: 641px) {
+/* Treasury roster layout correction — desktop only; tablet keeps the page's single-column layout. */
+@media (min-width: 1024px) {
   body.treasury-branch .layout {
     display: grid !important;
     grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr) !important;
@@ -122,7 +122,7 @@ body.treasury-branch .theme-toggle{min-width:40px!important;min-height:40px!impo
     width: 100% !important;
     min-width: 0 !important;
     max-width: 100% !important;
-    overflow: hidden !important;
+    overflow: visible !important;
     box-sizing: border-box !important;
   }
 
