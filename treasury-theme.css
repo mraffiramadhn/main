@@ -85,7 +85,7 @@ body.treasury-branch .theme-toggle{min-width:40px!important;min-height:40px!impo
 
 /* Treasury roster layout correction — desktop only; tablet keeps the page's single-column layout. */
 @media (min-width: 1024px) {
-  body.treasury-branch .layout {
+  body.treasury-main .layout {
     display: grid !important;
     grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr) !important;
     grid-auto-flow: row !important;
@@ -97,26 +97,26 @@ body.treasury-branch .theme-toggle{min-width:40px!important;min-height:40px!impo
     box-sizing: border-box !important;
   }
 
-  body.treasury-branch .layout > div {
+  body.treasury-main .layout > div {
     display: contents !important;
     min-width: 0 !important;
     max-width: 100% !important;
   }
 
-  body.treasury-branch .layout > *,
-  body.treasury-branch .layout > div > *,
-  body.treasury-branch .layout .panel {
+  body.treasury-main .layout > *,
+  body.treasury-main .layout > div > *,
+  body.treasury-main .layout .panel {
     min-width: 0 !important;
     max-width: 100% !important;
     box-sizing: border-box !important;
   }
 
-  body.treasury-branch #transactionPanel {
+  body.treasury-main #transactionPanel {
     grid-column: 1 !important;
     grid-row: 1 !important;
   }
 
-  body.treasury-branch #rosterPanel {
+  body.treasury-main #rosterPanel {
     grid-column: 2 !important;
     grid-row: 1 !important;
     width: 100% !important;
@@ -126,24 +126,24 @@ body.treasury-branch .theme-toggle{min-width:40px!important;min-height:40px!impo
     box-sizing: border-box !important;
   }
 
-  body.treasury-branch #invoiceExportPanel,
-  body.treasury-branch #actualBalancePanel,
-  body.treasury-branch #adminTools {
+  body.treasury-main #invoiceExportPanel,
+  body.treasury-main #actualBalancePanel,
+  body.treasury-main #adminTools {
     grid-column: 1 / -1 !important;
   }
 
-  body.treasury-branch #rosterPanel .panel-head,
-  body.treasury-branch #rosterPanel .panel-title,
-  body.treasury-branch #rosterPanel .report-actions,
-  body.treasury-branch #rosterForm,
-  body.treasury-branch #rosterForm .formgrid,
-  body.treasury-branch #rosterForm .field {
+  body.treasury-main #rosterPanel .panel-head,
+  body.treasury-main #rosterPanel .panel-title,
+  body.treasury-main #rosterPanel .report-actions,
+  body.treasury-main #rosterForm,
+  body.treasury-main #rosterForm .formgrid,
+  body.treasury-main #rosterForm .field {
     min-width: 0 !important;
     max-width: 100% !important;
     box-sizing: border-box !important;
   }
 
-  body.treasury-branch #paymentMode {
+  body.treasury-main #paymentMode {
     display: block !important;
     width: 100% !important;
     max-width: 100% !important;
@@ -154,7 +154,7 @@ body.treasury-branch .theme-toggle{min-width:40px!important;min-height:40px!impo
     box-sizing: border-box !important;
   }
 
-  body.treasury-branch #rosterForm .payment-actions {
+  body.treasury-main #rosterForm .payment-actions {
     display: grid !important;
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     align-items: stretch !important;
@@ -164,7 +164,7 @@ body.treasury-branch .theme-toggle{min-width:40px!important;min-height:40px!impo
     box-sizing: border-box !important;
   }
 
-  body.treasury-branch #rosterForm .payment-actions button {
+  body.treasury-main #rosterForm .payment-actions button {
     width: 100% !important;
     max-width: 100% !important;
     min-width: 0 !important;
@@ -173,7 +173,7 @@ body.treasury-branch .theme-toggle{min-width:40px!important;min-height:40px!impo
     overflow-wrap: anywhere !important;
   }
 
-  body.treasury-branch #rosterForm #submitPayment {
+  body.treasury-main #rosterForm #submitPayment {
     grid-column: 1 / -1 !important;
   }
 }
