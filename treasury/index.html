@@ -1254,6 +1254,84 @@ select{
  }
 }
 
+
+/* Tablet + desktop only: contain the roster card within the second grid track. */
+@media (min-width:641px){
+  .layout{
+    display:grid!important;
+    width:100%!important;
+    max-width:100%!important;
+    min-width:0!important;
+    box-sizing:border-box!important;
+    grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr)!important;
+    gap:18px!important;
+    overflow:hidden!important;
+  }
+  .layout>div{
+    display:contents!important;
+    min-width:0!important;
+    max-width:100%!important;
+  }
+  .layout>*,
+  .layout>div>*,
+  .layout .panel{
+    min-width:0!important;
+    max-width:100%!important;
+    box-sizing:border-box!important;
+  }
+  #transactionPanel{grid-column:1!important;grid-row:1!important}
+  #rosterPanel{
+    grid-column:2!important;
+    grid-row:1!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    overflow:hidden!important;
+    box-sizing:border-box!important;
+  }
+  #invoiceExportPanel,
+  #actualBalancePanel,
+  #adminTools{grid-column:1/-1!important}
+  #rosterPanel .panel-head,
+  #rosterPanel .panel-title,
+  #rosterPanel .report-actions,
+  #rosterForm,
+  #rosterForm .formgrid,
+  #rosterForm .field{
+    min-width:0!important;
+    max-width:100%!important;
+    box-sizing:border-box!important;
+  }
+  #paymentMode{
+    display:block!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    overflow:hidden!important;
+    text-overflow:ellipsis!important;
+    white-space:nowrap!important;
+    box-sizing:border-box!important;
+  }
+  #rosterForm .actions:has(#payFull){
+    display:flex!important;
+    flex-wrap:wrap!important;
+    align-items:stretch!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    box-sizing:border-box!important;
+  }
+  #rosterForm .actions:has(#payFull) button{
+    flex:1 1 calc(50% - 8px)!important;
+    min-width:0!important;
+    max-width:100%!important;
+    box-sizing:border-box!important;
+    white-space:normal!important;
+    overflow-wrap:anywhere!important;
+  }
+  #rosterForm #submitPayment{flex-basis:100%!important}
+}
+
 </style><script src="/turnstile-auth.js" defer></script><link rel="stylesheet" href="/treasury-theme.css?v=4">
 </head>
 <body class="auth-locked treasury-branch"><main class="wrap">
