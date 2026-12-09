@@ -1059,6 +1059,55 @@ body.auth-locked #cancelLogin{display:none!important}
  .stats-primary .stat-total .value{font-size:23px}
 }
 
+
+
+/* Final requested layout: three full-width summary rows + mobile 3-2-2 actions. */
+.stats-primary,
+.stats-flow{
+ width:100%!important;
+ max-width:100%!important;
+ min-width:0!important;
+ display:grid!important;
+ grid-template-columns:repeat(2,minmax(0,1fr))!important;
+ align-items:stretch!important;
+}
+.stats-primary .stat-total{
+ grid-column:1/-1!important;
+}
+.stats-primary>.stat:not(.stat-total),
+.stats-flow>.stat{
+ grid-column:auto!important;
+ min-width:0!important;
+ width:100%!important;
+}
+@media(max-width:640px){
+ .stats-primary,.stats-flow{
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  width:100%!important;
+ }
+ .stats-primary .stat-total{grid-column:1/-1!important}
+ .top-actions{
+  display:grid!important;
+  grid-template-columns:repeat(6,minmax(0,1fr))!important;
+  grid-auto-flow:row!important;
+  align-items:stretch!important;
+  width:100%!important;
+ }
+ .top-actions>#connection{
+  grid-column:1/-1!important;
+  grid-row:1!important;
+  justify-content:center!important;
+ }
+ .top-actions>#previewMutasi,
+ .top-actions>#lshMenu,
+ .top-actions>#notificationsMenu{grid-column:span 2!important}
+ .top-actions>#accessMenu,
+ .top-actions>#auditMenu,
+ .top-actions>#loginToggle,
+ .top-actions>#logoutBtn,
+ .top-actions>#themeToggle{grid-column:span 3!important}
+}
+
 </style><script src="/turnstile-auth.js" defer></script><link rel="stylesheet" href="/treasury-theme.css?v=4">
 </head>
 <body class="auth-locked treasury-branch"><main class="wrap">
