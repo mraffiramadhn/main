@@ -772,6 +772,101 @@ html[data-theme="light"] input:-webkit-autofill:focus{
   .notice{font-size:10px!important;line-height:1.4!important;padding:6px 9px!important}
 }
 
+
+/* ===== Responsive layout normalization (single source of truth) =====
+   Presentation only. Keeps Treasury data, Supabase, auth and transaction logic untouched. */
+.wrap{width:100%;max-width:1320px;margin:0 auto;padding:24px 22px 48px}
+.top{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:24px;padding:0 0 18px;margin:0 0 20px}
+.header-brand{flex:1 1 320px;min-width:0}
+.header-tools{flex:1 1 520px;min-width:0;align-items:flex-end;gap:8px}
+.header-meta{display:flex;flex-direction:row;justify-content:flex-end;gap:12px;flex-wrap:wrap}
+.top-actions{display:flex!important;width:100%;justify-content:flex-end!important;align-items:center!important;gap:7px!important;flex-wrap:wrap!important}
+.top-actions .pill{width:auto;flex:0 1 auto;grid-column:auto;white-space:normal}
+.top-actions a,.top-actions button{width:auto;min-width:0;white-space:nowrap}
+.stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:0 0 18px}
+.stat{min-width:0;min-height:112px;padding:17px}
+.layout{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:16px;align-items:start}
+.layout>div{display:contents}
+.panel{display:block;width:100%;height:auto;min-width:0;align-self:start;margin:0}
+.report-card{display:block}
+.panel-head{display:flex;align-items:flex-start;flex-wrap:wrap;gap:10px;margin:0 0 14px}
+.panel-title{flex:1 1 180px;min-width:0}
+.report-actions{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.tablewrap{width:100%;max-width:100%;min-width:0;overflow-x:auto;overflow-y:hidden}
+.tablewrap table{width:100%;min-width:520px}
+.formgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+#rosterPanel,#invoiceExportPanel,#actualBalancePanel,#adminTools{grid-column:1/-1}
+#transactionPanel{grid-column:1}
+#transferForm,#transactionSearch{min-width:0;max-width:100%}
+#paymentRows{min-width:0;max-width:100%}
+@media(max-width:900px){
+ .wrap{padding:20px 16px 38px}
+ .top{align-items:flex-start;gap:14px}
+ .header-tools{align-items:stretch;flex-basis:100%}
+ .header-meta{justify-content:flex-start}
+ .top-actions{justify-content:flex-start!important}
+ .layout{grid-template-columns:minmax(0,1fr)}
+ #transactionPanel,#rosterPanel,#invoiceExportPanel,#actualBalancePanel,#adminTools{grid-column:1}
+}
+@media(max-width:640px){
+ .wrap{padding:14px 12px 30px}
+ .top{display:flex;flex-direction:column;align-items:stretch;gap:11px;padding-bottom:14px;margin-bottom:14px}
+ .header-brand,.header-tools{width:100%;flex:1 1 auto}
+ .top h1{font-size:25px;line-height:1.2}
+ .top .sub{font-size:12px;line-height:1.45}
+ .header-meta{font-size:10px;gap:4px 10px}
+ .top-actions{display:flex!important;justify-content:flex-start!important;gap:6px!important}
+ .top-actions .pill{flex:1 1 100%;width:100%;min-height:34px;justify-content:flex-start}
+ .top-actions a,.top-actions button{flex:0 1 auto;width:auto;min-height:38px;padding:8px 10px!important;font-size:11px!important;white-space:normal}
+ .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 12px}
+ .stat{min-height:100px;padding:12px 10px;border-radius:12px}
+ .stat:last-of-type{grid-column:1/-1}
+ .stat .label{font-size:10px;line-height:1.35}
+ .stat .value{font-size:clamp(17px,4.5vw,22px);line-height:1.2;overflow-wrap:anywhere}
+ .stat .hint{font-size:10px;line-height:1.4}
+ .layout{grid-template-columns:minmax(0,1fr);gap:10px}
+ .layout>div{display:contents}
+ .panel{padding:13px 11px;border-radius:13px;margin:0}
+ .panel-head{display:flex;align-items:flex-start;gap:8px;margin-bottom:12px}
+ .panel-title{flex:1 1 150px}
+ .panel h2{font-size:16px}
+ .panel-head p{font-size:11px;line-height:1.4}
+ .report-icon{width:34px;height:34px;flex-basis:34px}
+ .report-actions{width:100%;display:flex;gap:6px}
+ .report-actions button{flex:1 1 auto;min-width:0;width:auto;min-height:38px;padding:8px;font-size:11px}
+ .formgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .field,.formgrid>div{min-width:0}
+ .field.full{grid-column:1/-1}
+ input,select,textarea{width:100%;max-width:100%;min-width:0;min-height:40px;font-size:13px;padding:9px}
+ .actions{display:flex;flex-wrap:wrap;gap:6px}
+ .actions button{flex:0 1 auto;min-width:0;min-height:38px;padding:8px 10px;font-size:11px}
+ .tx-pagination-top{display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding:8px;margin:10px 0}
+ .tx-pagination-top select{min-width:120px;width:auto;min-height:36px}
+ .tablewrap{display:block;width:100%;max-width:100%;overflow-x:auto;overflow-y:hidden}
+ .tablewrap table{width:max-content;min-width:520px}
+ .tablewrap th,.tablewrap td{padding:8px;font-size:11px}
+ #paymentRows .tablewrap{overflow:visible;border:0}
+ #paymentRows .tablewrap table,#paymentRows .tablewrap table[style]{display:block;width:100%;min-width:0!important;table-layout:fixed}
+ #paymentRows .tablewrap thead{display:none}
+ #paymentRows .tablewrap tbody{display:grid;grid-template-columns:minmax(0,1fr);gap:7px}
+ #paymentRows .tablewrap tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px;width:100%;min-width:0;padding:8px 10px;border:1px solid var(--border-subtle);border-radius:10px;background:var(--bg-elevated)!important}
+ #paymentRows .tablewrap td{display:block;min-width:0;white-space:normal;text-align:left;padding:5px 0;border:0;font-size:11px;overflow-wrap:anywhere}
+ #paymentRows .tablewrap td:first-child{grid-column:1/-1;font-size:13px;font-weight:700;padding:2px 0 7px;border-bottom:1px solid var(--border-subtle)}
+ #paymentRows .tablewrap td:before{display:block;content:attr(data-label);font-size:10px;line-height:1.3;color:var(--text-muted);font-weight:600;margin-bottom:3px}
+ .notice{font-size:10px;line-height:1.4;padding:7px 9px}
+ .footer{font-size:10px}
+}
+@media(max-width:380px){
+ .wrap{padding-left:9px;padding-right:9px}
+ .stats{gap:6px}
+ .stat{padding:10px 8px}
+ .stat .value{font-size:16px}
+ .formgrid{grid-template-columns:minmax(0,1fr)}
+ .field.full{grid-column:auto}
+ .panel{padding:11px 9px}
+ .top-actions a,.top-actions button{font-size:10px!important;padding:7px 8px!important}
+}
+
 </style><script src="/turnstile-auth.js" defer></script></head>
 <body><main class="wrap">
 <header class="top"><div class="header-brand"><span class="superadmin-badge" id="superadminBadge" hidden>SUPERADMIN TREASURY</span><div class="eyebrow">CLASS FINANCE · TRANSPARENT & ACCOUNTABLE</div><h1>Treasury <span id="classTitle">X1</span></h1><div class="sub">Pusat transparansi kas kelas · pengelolaan terbatas, informasi terbuka</div></div><div class="header-tools"><div class="header-meta"><span id="headerDate"></span><span id="headerPeriod">Periode berjalan</span><span id="lastUpdated" class="balance-meta" style="display:none"></span></div><div class="top-actions"><span class="pill" id="connection">Menghubungkan…</span><button id="previewMutasi" class="secondary-button" type="button">Preview Data</button><a id="lshMenu" href="/lsh-treasury/" style="display:none;color:var(--cyan);align-self:center">Laporan Saldo Harian</a><a id="notificationsMenu" href="/treasury/notifications.html" style="display:none;color:var(--cyan);align-self:center">Email & Tagihan</a><a id="accessMenu" href="/access.html" style="display:none;color:var(--cyan);align-self:center">Kelola akses</a><a id="auditMenu" href="/audit.html" style="display:none;color:var(--cyan);align-self:center">Log aktivitas</a><button id="loginToggle">Login bendahara</button><button id="logoutBtn" style="display:none">Keluar</button><button id="themeToggle" class="theme-toggle" type="button" aria-label="Switch to light theme" aria-pressed="true"><span id="themeIcon" aria-hidden="true">☀</span></button></div></div></header>
