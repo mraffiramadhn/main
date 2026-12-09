@@ -906,6 +906,38 @@ html[data-theme="light"] input:-webkit-autofill:focus{
 .preview-modal #paymentRows table{min-width:620px}
 .balance-note{font-size:11px!important;line-height:1.45!important;margin-top:12px;padding:8px 11px}
 
+
+/* Header and navigation: prevent flex-basis from creating a blank 520px block. */
+.top{height:auto!important;min-height:0!important}
+.header-brand{flex:0 1 auto!important}
+.header-tools{flex:0 0 auto!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important}
+.header-meta{flex:0 0 auto!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important}
+.top-actions{flex:0 0 auto!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:8px!important;flex-wrap:wrap!important}
+.top-actions .pill{flex:0 0 auto!important;width:auto!important;min-height:38px!important;grid-column:auto!important;white-space:nowrap!important}
+.top-actions a,.top-actions button{flex:0 1 auto!important;width:auto!important;min-width:0!important;min-height:40px!important;padding:9px 13px!important;white-space:nowrap!important}
+@media(min-width:641px) and (max-width:1023px){
+ .top{gap:12px!important;padding-bottom:16px!important;margin-bottom:18px!important}
+ .header-tools{gap:8px!important}
+ .header-meta{flex-direction:row!important;flex-wrap:wrap!important;gap:4px 12px!important}
+ .top-actions{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:7px!important}
+ .top-actions .pill{grid-column:auto!important;justify-content:center!important}
+ .top-actions a,.top-actions button{width:100%!important;text-align:center!important;justify-content:center!important;white-space:normal!important}
+}
+@media(max-width:640px){
+ .top{gap:10px!important}
+ .header-tools{gap:8px!important}
+ .header-meta{flex-direction:row!important;flex-wrap:wrap!important;gap:4px 10px!important}
+ .top-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important}
+ .top-actions .pill{grid-column:1/-1!important;width:100%!important;justify-content:center!important}
+ .top-actions a,.top-actions button{width:100%!important;min-height:42px!important;padding:9px 8px!important;text-align:center!important;justify-content:center!important;white-space:normal!important}
+}
+@media(min-width:1024px){
+ .top{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(420px,auto)!important;align-items:center!important;column-gap:28px!important;row-gap:10px!important}
+ .header-tools{align-items:flex-end!important}
+ .header-meta{justify-content:flex-end!important;text-align:right!important}
+ .top-actions{justify-content:flex-end!important}
+}
+
 </style><script src="/turnstile-auth.js" defer></script></head>
 <body><main class="wrap">
 <header class="top"><div class="header-brand"><span class="superadmin-badge" id="superadminBadge" hidden>SUPERADMIN TREASURY</span><div class="eyebrow">CLASS FINANCE · TRANSPARENT & ACCOUNTABLE</div><h1>Treasury <span id="classTitle">X1</span></h1><div class="sub">Pusat transparansi kas kelas · pengelolaan terbatas, informasi terbuka</div></div><div class="header-tools"><div class="header-meta"><span id="headerDate"></span><span id="headerPeriod">Periode berjalan</span><span id="lastUpdated" class="balance-meta" style="display:none"></span></div><div class="top-actions"><span class="pill" id="connection">Menghubungkan…</span><button id="previewMutasi" class="secondary-button" type="button">Preview Data</button><a id="lshMenu" href="/lsh-treasury/" style="display:none;color:var(--cyan);align-self:center">Laporan Saldo Harian</a><a id="notificationsMenu" href="/treasury/notifications.html" style="display:none;color:var(--cyan);align-self:center">Email & Tagihan</a><a id="accessMenu" href="/access.html" style="display:none;color:var(--cyan);align-self:center">Kelola akses</a><a id="auditMenu" href="/audit.html" style="display:none;color:var(--cyan);align-self:center">Log aktivitas</a><button id="loginToggle">Login bendahara</button><button id="logoutBtn" style="display:none">Keluar</button><button id="themeToggle" class="theme-toggle" type="button" aria-label="Switch to light theme" aria-pressed="true"><span id="themeIcon" aria-hidden="true">☀</span></button></div></div></header>
