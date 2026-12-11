@@ -790,3 +790,45 @@
 @media(prefers-reduced-motion:reduce){
   #appShell .pda-nav button{transition:none}
 }
+
+
+/* PDA UI refresh — authoritative overrides */
+.pda-page .login-card{width:calc(100% - 24px)!important;max-width:400px!important;margin:40px auto!important;padding:28px!important;border-radius:16px!important;background:var(--bg-surface)!important;border:1px solid var(--border-subtle)!important;box-shadow:0 14px 36px rgba(0,0,0,.16)!important}
+.pda-page #loginCard .form-grid{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:12px!important;margin:18px 0!important}
+.pda-page #loginCard .form-grid label{display:block!important;width:100%!important;font-size:12px!important;line-height:1.4!important}
+.pda-page #loginCard .form-grid input{display:block!important;width:100%!important;height:44px!important;min-height:44px!important;margin:7px 0 0!important;padding:0 12px!important;border-radius:10px!important;font-size:14px!important}
+.pda-page #loginCard #loginButton{display:flex!important;align-items:center!important;justify-content:center!important;width:100%!important;height:44px!important;min-height:44px!important;margin:8px 0!important;border-radius:10px!important;font-size:13px!important;font-weight:750!important;text-align:center!important}
+.pda-page .pda-header{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:16px!important}
+.pda-page .pda-header .header-tools{display:flex!important;align-items:center!important;justify-content:flex-end!important;gap:8px!important;flex-wrap:nowrap!important}
+.pda-page .session-row{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;flex-wrap:wrap!important;padding:9px 11px!important;margin:8px 0 12px!important}
+.pda-page .session-row #sessionLabel{flex:1 1 180px!important;min-width:0!important;overflow-wrap:anywhere!important}
+.pda-page .session-row button{min-height:36px!important;padding:7px 11px!important;font-size:11px!important}
+.pda-page .pda-nav{display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:6px!important;width:100%!important;min-width:0!important;max-width:100%!important;overflow:visible!important;white-space:normal!important;padding:8px!important;margin:0 0 16px!important;border:1px solid var(--border-subtle)!important;border-radius:12px!important;background:var(--bg-surface)!important;box-sizing:border-box!important}
+.pda-page .pda-nav button{display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:1 1 auto!important;min-width:max-content!important;min-height:40px!important;margin:0!important;padding:9px 12px!important;border-radius:9px!important;white-space:nowrap!important;overflow:visible!important;text-overflow:clip!important;font-size:11px!important;line-height:1.25!important}
+.pda-page .pda-nav button[hidden]{display:none!important}
+.pda-page .pda-nav button.active{background:var(--btn-primary-bg)!important;color:var(--btn-primary-text)!important;border-color:var(--btn-primary-bg)!important}
+.pda-page #appShell .page{display:none!important;min-width:0!important}
+.pda-page #appShell .page.active{display:block!important}
+.pda-page #appShell .page[hidden]{display:none!important}
+.pda-page .stats-grid{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:10px!important}
+.pda-page .pda-stat{min-width:0!important;padding:14px!important}
+.pda-page .pda-stat strong{font-size:clamp(18px,2vw,25px)!important;line-height:1.2!important}
+.pda-page #page-dashboard .card-head{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important;flex-direction:row!important}
+.pda-page #page-dashboard .card-head .small{text-align:right!important}
+@media(max-width:900px){.pda-page .pda-header{align-items:flex-start!important}.pda-page .stats-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important}.pda-page .pda-nav{flex-wrap:wrap!important}.pda-page .pda-nav button{flex:1 1 auto!important}}
+@media(max-width:650px){
+.pda-page .pda-wrap{width:calc(100% - 20px)!important;padding:14px 0 32px!important}
+.pda-page .pda-header{flex-direction:row!important;align-items:center!important;gap:8px!important}
+.pda-page .pda-header h1{font-size:21px!important;line-height:1.2!important}.pda-page .pda-header p{font-size:11px!important}
+.pda-page .pda-header .header-tools{width:auto!important;flex:0 0 auto!important}.pda-page .pda-header .header-tools a{font-size:10px!important;padding:8px!important;white-space:nowrap!important}
+.pda-page .login-card{width:calc(100% - 8px)!important;max-width:400px!important;margin:24px auto!important;padding:22px 18px!important}
+.pda-page .session-row{display:grid!important;grid-template-columns:minmax(0,1fr) auto auto!important;gap:7px!important;padding:8px!important}
+.pda-page .session-row #roleLabel{grid-column:1!important;justify-self:start!important}.pda-page .session-row #sessionLabel{grid-column:1/-1!important;grid-row:2!important;font-size:10px!important}
+.pda-page .session-row #refreshButton,.pda-page .session-row #logoutButton{grid-row:1!important;min-height:34px!important;padding:6px 9px!important;font-size:10px!important}
+.pda-page .pda-nav{display:flex!important;flex-wrap:nowrap!important;justify-content:flex-start!important;overflow-x:auto!important;overflow-y:hidden!important;white-space:nowrap!important;-webkit-overflow-scrolling:touch!important;scrollbar-width:none!important;padding:7px 12px!important;margin:0 -2px 14px!important;gap:7px!important;scroll-padding-inline:12px!important}
+.pda-page .pda-nav::-webkit-scrollbar{display:none!important}.pda-page .pda-nav button{flex:0 0 auto!important;min-width:max-content!important;padding:9px 13px!important;min-height:40px!important;font-size:11px!important}
+.pda-page .stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}.pda-page .pda-stat{padding:11px!important}.pda-page .pda-stat strong{font-size:19px!important}
+.pda-page #page-dashboard .card-head{flex-direction:row!important;align-items:center!important;justify-content:space-between!important;gap:8px!important}
+.pda-page #page-dashboard .card-head h3{font-size:14px!important}.pda-page #page-dashboard .card-head .small{font-size:10px!important;text-align:right!important}
+}
+@media(max-width:380px){.pda-page .pda-header h1{font-size:18px!important}.pda-page .pda-header .header-tools a{font-size:9px!important;padding:7px 6px!important}.pda-page .session-row{grid-template-columns:minmax(0,1fr) auto auto!important}}
