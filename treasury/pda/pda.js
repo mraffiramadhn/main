@@ -133,14 +133,22 @@ async function loadData(){
 }
 function currentItems(req){return items.filter(x=>x.request_id===req.id&&x.revision_number===req.current_revision).sort((a,b)=>a.line_no-b.line_no)}
 function approvalsFor(req){return approvals.filter(x=>x.request_id===req.id)}
-function finalApprovalsFor(req){
+function finalApprovalDecisionsFor(req){
  const current=approvalsFor(req).filter(a=>Number(a.revision_number)===Number(req.current_revision));
- const pick=stage=>[...current].reverse().find(a=>a.approval_stage===stage&&a.decision==='approved'&&/^[A-Z0-9]{20}$/.test(a.esignature_code||''));
- const treasurer=pick('treasurer'),chairman=pick('chairman');
- return treasurer&&chairman?[treasurer,chairman]:[];
+ const pick=stage=>[...current].reverse().find(a=>a.approval_stage===stage&&['approved','rejected'].includes(a.decision)&&/^[A-Z0-9]{20}$/.test(a.esignature_code||''));
+ const treasurer=pick('treasurer');
+ if(!treasurer)return null;
+ if(treasurer.decision==='rejected')return {treasurer,chairman:null};
+ const chairman=pick('chairman');
+ return chairman?{treasurer,chairman}:null;
 }
 function finalPdfReady(req){
- return ['approved','partially_disbursed','disbursed'].includes(req.status)&&finalApprovalsFor(req).length===2;
+ const decisions=finalApprovalDecisionsFor(req);
+ if(!decisions)return false;
+ if(decisions.treasurer.decision==='rejected')return req.status==='rejected'&&!decisions.chairman;
+ if(!decisions.chairman)return false;
+ if(decisions.chairman.decision==='rejected')return req.status==='rejected';
+ return decisions.treasurer.decision==='approved'&&decisions.chairman.decision==='approved'&&['approved','partially_disbursed','disbursed'].includes(req.status);
 }
 function paidFor(req){return disbursements.filter(x=>x.request_id===req.id).reduce((n,x)=>n+Number(x.amount||0),0)}
 function card(req,mode){
@@ -268,9 +276,10 @@ async function openDetail(id,mode){
   $('confirmDisbursement').dataset.idempotencyKey=crypto.randomUUID();
   $('confirmDisbursement').onclick=()=>disburse(req.id);
  }
- const canDownloadFinal=finalPdfReady(req);
- actions.innerHTML+=canDownloadFinal?'<button class="primary" id="downloadPdf">Unduh PDF Final</button>':'<button id="downloadPdf" disabled>Unduh PDF Final</button><p class="muted small">PDF Final aktif setelah persetujuan Bendahara dan Ketua Kelas lengkap.</p>';
- const pdfButton=$('downloadPdf');if(pdfButton)pdfButton.onclick=()=>downloadPdf(req);
+ if(finalPdfReady(req)){
+  actions.innerHTML+='<button class="primary" id="downloadPdf" type="button">Unduh PDF Final</button>';
+  $('downloadPdf').addEventListener('click',()=>downloadPdf(req));
+ }
  $('detailContent').querySelectorAll('[data-doc-open]').forEach(b=>b.onclick=()=>{const d=documents.find(x=>x.id===b.dataset.docOpen);if(d)openDocument(d)});
  $('detailPanel').hidden=false;$('detailPanel').scrollIntoView({behavior:'smooth',block:'start'});
 }
@@ -314,10 +323,27 @@ async function applicantRespond(id,accept){
  await loadData();openDetail(id,'mine');
 }
 async function chairmanAction(id,decision){
- const notes=prompt(decision==='approve'?'Catatan persetujuan Ketua (opsional):':'Alasan penolakan Ketua:', '')||'';
- const {error}=await sb.rpc('budget_chairman_action',{p_request_id:id,p_decision:decision,p_notes:notes});
- if(error){alert('Keputusan Ketua gagal: '+error.message);return}
- await loadData();openDetail(id,'chairman');
+ const button=$(decision==='approve'?'approveChairman':'rejectChairman');
+ if(button?.disabled)return;
+ const answer=prompt(decision==='approve'?'Catatan persetujuan Ketua (opsional):':'Alasan penolakan Ketua:', '');
+ if(answer===null)return;
+ const notes=answer.trim();
+ const originalLabel=button?.textContent||'Proses';
+ if(button){button.disabled=true;button.textContent='Memproses…'}
+ status('globalStatus','Mengirim keputusan Ketua Kelas ke server…');
+ try{
+  const {data,error}=await sb.rpc('budget_chairman_action',{p_request_id:id,p_decision:decision,p_notes:notes});
+  if(error)throw error;
+  if(!data?.ok)throw new Error(data?.message||'Server tidak mengonfirmasi keputusan Ketua Kelas.');
+  status('globalStatus',decision==='approve'?'Berhasil: pengajuan disetujui Ketua Kelas.':'Berhasil: pengajuan ditolak Ketua Kelas.');
+  await loadData();openDetail(id,'chairman');
+ }catch(e){
+  const message=e?.message||e?.details||e?.hint||String(e);
+  status('globalStatus','Gagal memproses keputusan Ketua Kelas: '+message);
+  alert('Keputusan Ketua Kelas gagal.\\n\\n'+message);
+ }finally{
+  if(button&&document.body.contains(button)){button.disabled=false;button.textContent=originalLabel}
+ }
 }
 async function disburse(id){
  const req=requests.find(r=>r.id===id);if(!req)return;
@@ -352,19 +378,20 @@ async function createRequest(e){
  await loadData();const created=requests.find(r=>r.id===data);if(created)alert('Pengajuan berhasil. Nomor dokumen: '+created.document_number);showPage('mine');
 }
 function downloadPdf(req){
- const aps=finalApprovalsFor(req);
- if(!finalPdfReady(req)||aps.length!==2){
-  alert('PDF Final belum tersedia. Persetujuan Bendahara dan Ketua Kelas untuk revisi aktif harus lengkap.');
+ const decisions=finalApprovalDecisionsFor(req);
+ if(!finalPdfReady(req)||!decisions){
+  status('globalStatus','PDF Final belum tersedia karena keputusan final belum lengkap.');
   return;
  }
  const {jsPDF}=window.jspdf||{};
- if(!jsPDF){alert('Generator PDF belum siap.');return}
+ if(!jsPDF){status('globalStatus','Generator PDF belum siap. Muat ulang halaman.');return}
  const doc=new jsPDF({unit:'mm',format:'a4'});
- if(typeof doc.autoTable!=='function'){alert('Komponen tabel PDF belum siap. Muat ulang halaman.');return}
+ if(typeof doc.autoTable!=='function'){status('globalStatus','Komponen tabel PDF belum siap. Muat ulang halaman.');return}
  const rows=currentItems(req);
+ const rejectedBy=decisions.treasurer.decision==='rejected'?'Bendahara 1':decisions.chairman?.decision==='rejected'?'Ketua Kelas':null;
  doc.setProperties({
   title:'Dokumen Anggaran Final '+req.document_number,
-  subject:'Dokumen anggaran yang telah disetujui Bendahara dan Ketua Kelas',
+  subject:'Dokumen anggaran dengan keputusan akhir persetujuan',
   author:'RamaSpace Treasury',
   creator:'Portal Dokumen Anggaran'
  });
@@ -381,8 +408,8 @@ function downloadPdf(req){
   ...(req.disbursement_method==='bank'?['Bank / E-Wallet: '+(req.account_provider==='other'?req.account_provider_other:(req.account_provider_label||req.account_provider)),'No. Rekening: '+(req.account_number||'—'),'Nama Pemilik Rekening: '+(req.account_holder||'—')]:[]),
   'Nominal diajukan: '+money(req.requested_amount),
   'Nominal final: '+money(req.final_amount),
-  'Status: '+(statusLabels[req.status]||req.status),
-  'Revisi disetujui: REV-'+String(req.current_revision).padStart(2,'0')
+  'Keputusan akhir: '+(rejectedBy?'DITOLAK oleh '+rejectedBy:'DISETUJUI oleh Bendahara 1 dan Ketua Kelas'),
+  'Revisi diputuskan: REV-'+String(req.current_revision).padStart(2,'0')
  ];
  let y=40;lines.forEach(t=>{doc.text(doc.splitTextToSize(String(t),180),14,y);y+=6});
  doc.autoTable({
@@ -395,20 +422,38 @@ function downloadPdf(req){
  y=doc.lastAutoTable.finalY+12;
  if(y>230){doc.addPage();y=24}
  doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text('PENGESAHAN DIGITAL',14,y);y+=8;
- const cardW=88,cardH=44,xPositions=[14,108];
- aps.forEach((a,i)=>{
-  const x=xPositions[i],role=a.approval_stage==='treasurer'?'BENDAHARA 1':'KETUA KELAS';
+ const signers=[
+  {stage:'treasurer',approval:decisions.treasurer,label:'BENDAHARA 1',x:14},
+  {stage:'chairman',approval:decisions.chairman,label:'KETUA KELAS',x:108}
+ ];
+ const cardW=88,cardH=48;
+ signers.forEach(signer=>{
+  const a=signer.approval,x=signer.x;
   doc.setDrawColor(120);doc.roundedRect(x,y,cardW,cardH,2,2,'S');
-  doc.setFont('helvetica','bold');doc.setFontSize(9);doc.text(role,x+4,y+8);
-  doc.setFont('helvetica','normal');doc.setFontSize(7);doc.text('Disetujui pada: '+timeLabel(a.decided_at),x+4,y+15);
-  doc.setFont('helvetica','bold');doc.text('E-SIGNATURE CODE',x+4,y+24);
-  doc.setFontSize(10);doc.text(a.esignature_code,x+4,y+32);
-  doc.setFont('helvetica','normal');doc.setFontSize(6.5);doc.text('Kode tercatat pada database PDA Treasury',x+4,y+39);
+  doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor(35,35,35);
+  doc.text(signer.label,x+4,y+8);
+  if(!a)return;
+  const approved=a.decision==='approved';
+  const stamp=approved?'DISETUJUI':'DITOLAK';
+  const color=approved?[22,130,75]:[200,35,45];
+  doc.setDrawColor(...color);doc.setTextColor(...color);doc.setLineWidth(0.8);
+  doc.roundedRect(x+4,y+12,cardW-8,8,1.5,1.5,'S');
+  doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text(stamp,x+cardW/2,y+17.5,{align:'center'});
+  doc.setTextColor(35,35,35);doc.setFont('helvetica','normal');doc.setFontSize(7);
+  doc.text('Diputuskan pada: '+timeLabel(a.decided_at),x+4,y+27);
+  doc.setFont('helvetica','bold');doc.text('E-SIGNATURE CODE',x+4,y+35);
+  doc.setFontSize(9);doc.text(a.esignature_code,x+4,y+42);
  });
  y+=cardH+8;
- doc.setFont('helvetica','normal');doc.setFontSize(8);
- doc.text(doc.splitTextToSize('Dokumen ini telah disetujui secara digital oleh Bendahara 1 dan Ketua Kelas. Kedua E-Signature Code bersifat unik, tersimpan pada sistem, dan terkait dengan nomor dokumen serta revisi yang tercantum.',180),14,y);
+ doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(35,35,35);
+ const note=decisions.treasurer.decision==='rejected'
+  ?'Pengajuan dihentikan pada tahap Bendahara. Kolom Ketua Kelas tidak menerbitkan keputusan maupun E-Signature Code.'
+  :rejectedBy
+   ?'Bendahara menyetujui pengajuan, kemudian Ketua Kelas menolak. Masing-masing E-Signature Code tercatat sesuai keputusan pihak terkait.'
+   :'Dokumen ini telah disetujui secara digital oleh Bendahara 1 dan Ketua Kelas. Kedua E-Signature Code bersifat unik dan terkait dengan nomor dokumen serta revisi yang tercantum.';
+ doc.text(doc.splitTextToSize(note,180),14,y);
  doc.save(req.document_number.replaceAll('/','-')+'-FINAL-REV-'+String(req.current_revision).padStart(2,'0')+'.pdf');
+ status('globalStatus','PDF Final berhasil dibuat.');
 }
 async function openDocument(docRow){
  const {data,error}=await sb.storage.from('budget-documents').createSignedUrl(docRow.storage_path,120);
