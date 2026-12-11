@@ -346,17 +346,45 @@ async function chairmanAction(id,decision){
  }
 }
 async function disburse(id){
- const req=requests.find(r=>r.id===id);if(!req)return;
- const amount=Number($('disburseAmount').value),date=$('disburseDate').value,method=$('disburseMethod').value;
- if(!Number.isSafeInteger(amount)||amount<=0){alert('Masukkan nominal pencairan yang valid.');return}
+ const req=requests.find(r=>r.id===id);
+ if(!req){status('globalStatus','Pengajuan tidak ditemukan. Muat ulang data lalu coba kembali.');return}
+ const btn=$('confirmDisbursement');
+ if(!btn||btn.disabled)return;
+ const amount=Number($('disburseAmount')?.value);
+ const date=$('disburseDate')?.value||'';
+ const method=$('disburseMethod')?.value||'';
+ const already=paidFor(req);
+ const remaining=Number(req.final_amount||0)-already;
+ if(!Number.isSafeInteger(amount)||amount<=0){status('globalStatus','Masukkan nominal pencairan berupa angka rupiah bulat yang valid.');return}
+ if(amount>remaining){status('globalStatus','Nominal melebihi sisa anggaran yang disetujui: '+money(remaining)+'.');return}
+ if(!date){status('globalStatus','Pilih tanggal pencairan terlebih dahulu.');return}
+ if(method!==req.disbursement_method){status('globalStatus','Metode pencairan harus sama dengan metode pada pengajuan.');return}
  if(!confirm('Catat pencairan '+money(amount)+' ke Treasury? Tindakan ini akan menambah transaksi pengeluaran CR pada database Treasury.'))return;
- const btn=$('confirmDisbursement');btn.disabled=true;
+ const originalLabel=btn.textContent;
+ btn.disabled=true;btn.textContent='Memproses pencairan…';
+ status('globalStatus','Mengirim konfirmasi pencairan ke Treasury. Mohon tunggu…');
  const idempotencyKey=btn.dataset.idempotencyKey||crypto.randomUUID();
- const {data,error}=await sb.rpc('budget_disburse',{p_request_id:id,p_amount:amount,p_disbursement_date:date,p_disbursement_method:method,p_notes:'Pencairan melalui PDA',p_idempotency_key:idempotencyKey});
- btn.disabled=false;
- if(error){alert('Pencairan gagal: '+error.message);return}
- alert('Pencairan berhasil tercatat di Treasury: '+data.transaction_id);
- await loadData();openDetail(id,'disbursement');
+ btn.dataset.idempotencyKey=idempotencyKey;
+ try{
+  const {data,error}=await sb.rpc('budget_disburse',{
+   p_request_id:id,p_amount:amount,p_disbursement_date:date,
+   p_disbursement_method:method,p_notes:'Pencairan melalui PDA',
+   p_idempotency_key:idempotencyKey
+  });
+  if(error)throw error;
+  if(!data?.ok)throw new Error(data?.message||'Server tidak mengonfirmasi pencairan.');
+  status('globalStatus',(data.duplicate?'Pencairan ini sudah pernah tercatat. ':'Pencairan berhasil tercatat. ')+'ID transaksi: '+data.transaction_id);
+  alert((data.duplicate?'Pencairan sudah tercatat sebelumnya.':'Pencairan berhasil tercatat di Treasury.')+'\n\nID transaksi: '+data.transaction_id);
+  await loadData();
+  openDetail(id,'disbursement');
+ }catch(e){
+  const message=e?.message||e?.details||e?.hint||String(e);
+  status('globalStatus','Pencairan gagal: '+message);
+  console.error('PDA disbursement failed',e);
+  alert('Konfirmasi pencairan gagal.\n\n'+message);
+ }finally{
+  if(document.body.contains(btn)){btn.disabled=false;btn.textContent=originalLabel}
+ }
 }
 async function createRequest(e){
  e.preventDefault();
