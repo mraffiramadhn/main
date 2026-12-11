@@ -1370,97 +1370,158 @@ select{
  .top-actions>.action-placeholder{min-height:42px}
 }
 
-/* Treasury header: exact 3x3 responsive action grid */
-.top .header-tools{width:min(100%,680px);min-width:0;flex:0 1 680px}
+/* Treasury action menu — fixed 3 columns on every viewport */
+.top .header-tools{
+  width:min(100%,680px);
+  max-width:680px;
+  min-width:0;
+  flex:0 1 680px;
+}
 .top .top-actions{
- display:grid!important;
- grid-template-columns:repeat(3,minmax(0,1fr))!important;
- grid-auto-rows:minmax(44px,auto);
- gap:9px!important;
- width:100%!important;
- max-width:680px!important;
- margin-left:auto;
- align-items:stretch!important;
- justify-content:stretch!important;
+  display:grid!important;
+  grid-template-columns:repeat(3,minmax(0,1fr))!important;
+  grid-auto-flow:row;
+  grid-auto-rows:minmax(48px,auto);
+  gap:9px!important;
+  width:100%!important;
+  max-width:680px!important;
+  min-width:0;
+  margin-inline:auto;
+  align-items:stretch!important;
+  justify-content:stretch!important;
 }
 .top .top-actions>a,
 .top .top-actions>button,
-.top .top-actions>.session-action-cell,
-.top .top-actions>#connection{
- box-sizing:border-box!important;
- display:flex!important;
- align-items:center!important;
- justify-content:center!important;
- width:100%!important;
- min-width:0!important;
- min-height:44px!important;
- margin:0!important;
- padding:9px 10px!important;
- border:1px solid var(--border-strong)!important;
- border-radius:11px!important;
- background:var(--bg-elevated)!important;
- color:var(--text-primary)!important;
- text-align:center!important;
- text-decoration:none!important;
- font:650 12px/1.25 Inter,ui-sans-serif,system-ui,sans-serif!important;
- white-space:normal!important;
- overflow-wrap:anywhere!important;
- transition:background .18s ease,border-color .18s ease,transform .18s ease,box-shadow .18s ease;
+.top .top-actions>#connection,
+.top .top-actions>.session-action-cell{
+  box-sizing:border-box!important;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:100%!important;
+  min-width:0!important;
+  min-height:48px!important;
+  height:100%;
+  margin:0!important;
+  padding:8px 9px!important;
+  border:1px solid var(--border-strong)!important;
+  border-radius:11px!important;
+  background:var(--bg-elevated)!important;
+  color:var(--text-primary)!important;
+  text-align:center!important;
+  text-decoration:none!important;
+  font:650 12px/1.25 Inter,ui-sans-serif,system-ui,sans-serif!important;
+  white-space:normal!important;
+  overflow-wrap:anywhere!important;
+  transition:background .18s ease,border-color .18s ease,transform .18s ease;
 }
 .top .top-actions>a:hover,
 .top .top-actions>button:hover,
 .top .top-actions>.session-action-cell>button:hover{
- background:var(--bg-hover)!important;
- border-color:var(--cyan)!important;
- transform:translateY(-1px);
+  background:var(--bg-hover)!important;
+  border-color:var(--cyan)!important;
+  transform:translateY(-1px);
 }
 .top .top-actions>a:active,
 .top .top-actions>button:active{transform:translateY(0)}
-.top .top-actions>.theme-toggle{gap:7px!important}
-.top .top-actions>.theme-toggle #themeIcon{font-size:17px;line-height:1}
-.top .top-actions>.session-action-cell{padding:0!important;border:0!important;background:transparent!important}
-.top .top-actions>.session-action-cell>button{
- display:flex;align-items:center;justify-content:center;
- width:100%;height:100%;min-width:0;min-height:44px;
- margin:0;padding:9px 10px;border:1px solid var(--border-strong);
- border-radius:11px;background:var(--bg-elevated);color:var(--text-primary);
- font:650 12px/1.25 Inter,ui-sans-serif,system-ui,sans-serif;
- white-space:normal;overflow-wrap:anywhere;
-}
 .top .top-actions>#connection{
- background:var(--bg-subtle)!important;
- border-color:var(--border-subtle)!important;
- color:var(--text-secondary)!important;
- font-size:11px!important;
+  background:var(--bg-subtle)!important;
+  border-color:var(--border-subtle)!important;
+  color:var(--text-secondary)!important;
+  font-size:11px!important;
+  font-weight:700!important;
 }
-.top .top-actions>#connection[hidden],
-.top .top-actions>.session-action-cell>button[hidden]{display:none!important}
+.top .top-actions>.theme-toggle{gap:7px!important}
+.top .top-actions>.theme-toggle #themeIcon{font-size:16px;line-height:1}
+.top .top-actions>.session-action-cell{
+  padding:0!important;
+  border:0!important;
+  background:transparent!important;
+}
+.top .top-actions>.session-action-cell>button{
+  box-sizing:border-box;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:100%;
+  height:100%;
+  min-width:0;
+  min-height:48px;
+  margin:0;
+  padding:8px 9px;
+  border:1px solid var(--border-strong);
+  border-radius:11px;
+  background:var(--bg-elevated);
+  color:var(--text-primary);
+  font:650 12px/1.25 Inter,ui-sans-serif,system-ui,sans-serif;
+  text-align:center;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+/* Keep role-controlled items hidden when JS/inline styles hide them. */
+.top .top-actions [hidden],
+.top .top-actions [style*="display:none"],
+.top .top-actions [style*="display: none"]{display:none!important}
 @media(max-width:900px){
- .top{align-items:flex-start}
- .top .header-tools{width:100%;max-width:680px;flex:1 1 100%}
- .top .top-actions{margin-left:0}
+  .top{align-items:flex-start}
+  .top .header-tools{width:100%;max-width:680px;flex:1 1 100%}
+  .top .top-actions{margin-inline:0;grid-template-columns:repeat(3,minmax(0,1fr))!important}
 }
 @media(max-width:520px){
- .top .top-actions{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:7px!important;grid-auto-rows:minmax(46px,auto)}
- .top .top-actions>a,.top .top-actions>button,.top .top-actions>#connection,
- .top .top-actions>.session-action-cell>button{
-  min-height:46px!important;padding:8px 5px!important;font-size:11px!important;line-height:1.25!important;border-radius:10px!important
- }
- .top .top-actions>.theme-toggle #themeIcon{font-size:16px}
+  .top .top-actions{
+    grid-template-columns:repeat(3,minmax(0,1fr))!important;
+    grid-auto-rows:minmax(46px,auto);
+    gap:7px!important;
+  }
+  .top .top-actions>a,
+  .top .top-actions>button,
+  .top .top-actions>#connection,
+  .top .top-actions>.session-action-cell{
+    min-height:46px!important;
+    padding:7px 4px!important;
+    border-radius:9px!important;
+    font-size:11px!important;
+    line-height:1.2!important;
+  }
+  .top .top-actions>.session-action-cell>button{
+    min-height:46px;
+    padding:7px 4px;
+    border-radius:9px;
+    font-size:11px;
+  }
+  .top .top-actions>.theme-toggle #themeIcon{font-size:15px}
 }
 @media(max-width:360px){
- .top .top-actions{gap:5px!important}
- .top .top-actions>a,.top .top-actions>button,.top .top-actions>#connection,
- .top .top-actions>.session-action-cell>button{padding:7px 3px!important;font-size:10px!important}
+  .top .top-actions{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:5px!important}
+  .top .top-actions>a,
+  .top .top-actions>button,
+  .top .top-actions>#connection,
+  .top .top-actions>.session-action-cell>button{padding:6px 3px!important;font-size:10px!important}
 }
 @media(prefers-reduced-motion:reduce){
- .top .top-actions>a,.top .top-actions>button,.top .top-actions>.session-action-cell>button{transition:none!important}
+  .top .top-actions>a,.top .top-actions>button,
+  .top .top-actions>.session-action-cell>button{transition:none!important}
 }
 
 </style><script src="/turnstile-auth.js" defer></script><link rel="stylesheet" href="/treasury-theme.css?v=10">
 </head>
 <body class="auth-locked treasury-branch treasury-main"><main class="wrap">
-<header class="top"><div class="header-brand"><span class="superadmin-badge" id="superadminBadge" hidden>SUPERADMIN TREASURY</span><div class="eyebrow">CLASS FINANCE · TRANSPARENT & ACCOUNTABLE</div><h1>Treasury <span id="classTitle">X1</span></h1><div class="sub">Pusat transparansi kas kelas · pengelolaan terbatas, informasi terbuka</div></div><div class="header-tools"><div class="header-meta"><span id="headerDate"></span><span id="headerPeriod">Periode berjalan</span><span id="lastUpdated" class="balance-meta" style="display:none"></span></div><div class="top-actions" aria-label="Menu Treasury"><button id="previewMutasi" class="secondary-button" type="button">Preview Data</button><a id="lshMenu" href="/lsh-treasury/" style="display:none">LSH</a><a id="notificationsMenu" href="/treasury/notifications.html" style="display:none">Email &amp; Tagihan</a><a id="accessMenu" href="/access.html" style="display:none">Kelola Akses</a><a id="pdaMenu" href="/treasury/pda/">PDA</a><a id="auditMenu" href="/audit.html" style="display:none">Log Aktivitas</a><button id="themeToggle" class="theme-toggle" type="button" aria-label="Atur Mode" aria-pressed="true"><span id="themeIcon" aria-hidden="true">☾</span><span>Atur Mode</span></button><div class="session-action-cell"><button id="logoutBtn" style="display:none">Keluar</button><button id="loginToggle" style="display:none">Login Bendahara</button></div><span id="connection" class="pill" role="status" aria-live="polite">Login diperlukan</span></div></div></header>
+<header class="top"><div class="header-brand"><span class="superadmin-badge" id="superadminBadge" hidden>SUPERADMIN TREASURY</span><div class="eyebrow">CLASS FINANCE · TRANSPARENT & ACCOUNTABLE</div><h1>Treasury <span id="classTitle">X1</span></h1><div class="sub">Pusat transparansi kas kelas · pengelolaan terbatas, informasi terbuka</div></div><div class="header-tools"><div class="header-meta"><span id="headerDate"></span><span id="headerPeriod">Periode berjalan</span><span id="lastUpdated" class="balance-meta" style="display:none"></span></div><div class="top-actions" aria-label="Menu Treasury">
+  <span id="connection" class="pill" role="status" aria-live="polite">Login diperlukan</span>
+  <button id="previewMutasi" class="secondary-button" type="button">Preview Data</button>
+  <a id="lshMenu" href="/lsh-treasury/" style="display:none">LSH</a>
+  <a id="notificationsMenu" href="/treasury/notifications.html" style="display:none">Email &amp; Tagihan</a>
+  <a id="accessMenu" href="/access.html" style="display:none">Kelola Akses</a>
+  <a id="pdaMenu" href="/treasury/pda/">PDA</a>
+  <a id="auditMenu" href="/audit.html" style="display:none">Log Aktivitas</a>
+  <button id="themeToggle" class="theme-toggle" type="button" aria-label="Atur Mode" aria-pressed="true">
+    <span id="themeIcon" aria-hidden="true">☾</span><span>Atur Mode</span>
+  </button>
+  <div class="session-action-cell">
+    <button id="logoutBtn" style="display:none">Keluar</button>
+    <button id="loginToggle" style="display:none">Login Bendahara</button>
+  </div>
+</div></div></header>
 <section id="loginBox" class="loginbox"><h2 style="margin:0 0 10px;font-weight:800">Akses Bendahara</h2><div class="formgrid"><div class="field full"><label>Email</label><input id="email" type="email" autocomplete="username" placeholder="Email akun bendahara"></div><div class="field full"><label>Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Password akun"></div></div><div id="turnstile-widget" style="margin:12px 0"></div><div id="turnstile-status" class="status"></div><div class="actions"><button class="primary" id="loginBtn">Login</button><button id="cancelLogin">Tutup</button><a href="/register.html" style="align-self:center;color:var(--cyan);font-size:13px">Belum punya akun? Daftar</a></div><div class="status" id="authStatus">Hanya akun yang diberi izin bendahara yang dapat mengedit.</div></section>
 <section class="stats stats-primary" id="summaryStats">
 <div class="stat stat-total"><div class="label">TOTAL SALDO</div><div class="value" id="total">Rp0</div><div class="hint">Gabungan saldo rekening dan tunai</div></div>
