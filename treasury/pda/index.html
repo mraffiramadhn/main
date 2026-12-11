@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="id" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#303841">
+<link rel="icon" type="image/png" href="/favicon-baru1.png?v=2">
+<link rel="stylesheet" href="/treasury-theme.css">
+<link rel="stylesheet" href="/treasury/pda/pda.css">
+<title>PDA — Portal Dokumen Anggaran X1</title>
+<script>
+window.__pdaSdkReady=(async()=>{
+ const urls=['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2','https://unpkg.com/@supabase/supabase-js@2'];
+ for(const url of urls){
+  const ok=await new Promise(resolve=>{let done=false;const s=document.createElement('script');s.src=url;s.async=true;const finish=v=>{if(done)return;done=true;clearTimeout(t);resolve(v)};s.onload=()=>finish(!!window.supabase?.createClient);s.onerror=()=>finish(false);const t=setTimeout(()=>finish(false),7000);document.head.appendChild(s)});
+  if(ok)return true;
+ }
+ return false;
+})();
+</script>
+<script src="/turnstile-auth.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
+</head>
+<body class="treasury-branch pda-page">
+<div class="pda-wrap">
+<header class="pda-header">
+ <div><div class="eyebrow">RAMASPACE · TREASURY X1</div><h1>Portal Dokumen Anggaran</h1><p class="muted">Pengajuan · Persetujuan · Arsip · Pencairan</p></div>
+ <div class="header-tools"><a href="/treasury/">← Kembali ke Treasury</a><button id="themeToggle" class="theme-toggle" type="button" aria-label="Ganti tema">☀</button></div>
+</header>
+<section id="loginCard" class="pda-card login-card">
+ <div class="eyebrow">AKSES TERPADU</div><h2>Masuk ke PDA</h2>
+ <p class="muted">Gunakan akun Treasury yang sama. Sesi mengikuti batas 12 jam dan kebijakan satu perangkat.</p>
+ <div class="form-grid">
+  <label>Email<input id="loginEmail" type="email" autocomplete="username" placeholder="Email akun"></label>
+  <label>Password<input id="loginPassword" type="password" autocomplete="current-password" placeholder="Password akun"></label>
+ </div>
+ <div id="turnstile-widget" class="captcha"></div><p id="turnstile-status" class="muted small"></p>
+ <button id="loginButton" class="primary" type="button">Masuk</button><p id="loginStatus" class="status" aria-live="polite">Memuat layanan autentikasi…</p>
+</section>
+<main id="appShell" hidden>
+ <div class="session-row"><span id="roleLabel" class="pill">Pemohon</span><span id="sessionLabel" class="muted small">Sesi aktif</span><button id="refreshButton" type="button">↻ Muat ulang</button><button id="logoutButton" type="button">Keluar</button></div>
+ <nav class="pda-nav" aria-label="Navigasi PDA">
+  <button data-page="dashboard" class="active">Ringkasan</button>
+  <button data-page="submit">Pengajuan</button>
+  <button data-page="mine">Pengajuan Saya</button>
+  <button data-page="treasurer" data-role="treasurer" hidden>Persetujuan Bendahara</button>
+  <button data-page="chairman" data-role="chairman" hidden>Persetujuan Ketua</button>
+  <button data-page="disbursement" data-role="treasurer" hidden>Pencairan</button>
+  <button data-page="archive">Arsip Dokumen</button>
+  <button data-page="admin" data-role="superadmin" hidden>Pengaturan Akses</button>
+ </nav>
+ <section id="page-dashboard" class="page active">
+  <div class="section-head"><div><div class="eyebrow">DASHBOARD</div><h2>Ringkasan anggaran</h2><p class="muted">Status pengajuan dan realisasi pencairan kelas X-1.</p></div></div>
+  <div id="stats" class="stats-grid"></div>
+  <div class="pda-card"><div class="card-head"><h3>Aktivitas terbaru</h3><span class="muted small">Pembaruan langsung dari database</span></div><div id="recentRequests" class="request-list"></div></div>
+ </section>
+ <section id="page-submit" class="page">
+  <div class="section-head"><div><div class="eyebrow">FORMULIR</div><h2>Pengajuan anggaran</h2><p class="muted">Nomor dokumen dibuat otomatis ketika pengajuan dikirim.</p></div></div>
+  <form id="requestForm" class="pda-card">
+   <div class="form-grid">
+    <label class="span-2">Nama proyek / kegiatan<input id="projectName" required maxlength="160" placeholder="Contoh: Kegiatan kelas X-1"></label>
+    <label>Penanggung jawab<input id="personInCharge" required maxlength="120" placeholder="Nama penanggung jawab"></label>
+    <label>Tanggal pencairan<input id="disbursementDate" type="date" required></label>
+    <label>Metode pencairan<select id="disbursementMethod" required><option value="cash">Tunai</option><option value="bank">Rekening</option></select></label>
+   </div>
+   <div class="items-head"><div><h3>Rincian penggunaan anggaran</h3><p class="muted small">Tambahkan setiap kebutuhan secara terpisah.</p></div><button id="addRequestItem" type="button">＋ Tambah rincian</button></div>
+   <div id="requestItems" class="item-editor"></div>
+   <div class="total-row"><span>Total pengajuan</span><strong id="requestTotal">Rp0</strong></div>
+   <button class="primary submit-wide" type="submit">Kirim pengajuan</button><p id="requestStatus" class="status" aria-live="polite"></p>
+  </form>
+ </section>
+ <section id="page-mine" class="page">
+  <div class="section-head"><div><div class="eyebrow">PEMOHON</div><h2>Pengajuan saya</h2><p class="muted">Pantau proses dan respons revisi dari Bendahara.</p></div></div>
+  <div id="myRequests" class="request-list"></div>
+ </section>
+ <section id="page-treasurer" class="page" data-role-page="treasurer">
+  <div class="section-head"><div><div class="eyebrow">BENDAHARA 1</div><h2>Persetujuan Bendahara</h2><p class="muted">Periksa rincian, setujui, revisi, atau tolak pengajuan.</p></div></div>
+  <div id="treasurerRequests" class="request-list"></div>
+ </section>
+ <section id="page-chairman" class="page" data-role-page="chairman">
+  <div class="section-head"><div><div class="eyebrow">KETUA KELAS</div><h2>Persetujuan Ketua</h2><p class="muted">Tinjau versi final setelah persetujuan Bendahara.</p></div></div>
+  <div id="chairmanRequests" class="request-list"></div>
+ </section>
+ <section id="page-disbursement" class="page" data-role-page="treasurer">
+  <div class="section-head"><div><div class="eyebrow">REALISASI</div><h2>Pencairan anggaran</h2><p class="muted">Transaksi Treasury hanya dibuat setelah Bendahara menekan tombol pencairan dan mengonfirmasi nominal aktual.</p></div></div>
+  <div id="disbursementRequests" class="request-list"></div>
+ </section>
+ <section id="page-archive" class="page">
+  <div class="section-head"><div><div class="eyebrow">DOKUMEN</div><h2>Arsip dokumen</h2><p class="muted">Unduh PDF pengajuan dan dokumen bertanda tangan.</p></div></div>
+  <div id="archiveRequests" class="request-list"></div>
+ </section>
+ <section id="page-admin" class="page" data-role-page="superadmin">
+  <div class="section-head"><div><div class="eyebrow">SUPERADMIN</div><h2>Pengaturan akses PDA</h2><p class="muted">Tetapkan akun Ketua Kelas menggunakan UUID akun Supabase Auth.</p></div></div>
+  <form id="roleForm" class="pda-card">
+   <label>UUID pengguna<input id="roleUserId" required placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"></label>
+   <label>Role PDA<select id="roleValue"><option value="chairman">Ketua Kelas</option><option value="treasurer">Bendahara 1</option></select></label>
+   <button class="primary" type="submit">Simpan role</button><p id="roleStatus" class="status"></p>
+  </form>
+  <div class="pda-card"><h3>Audit aktivitas PDA</h3><div id="auditRows" class="audit-list"></div></div>
+ </section>
+ <section id="detailPanel" class="pda-card detail-panel" hidden>
+  <div class="card-head"><div><div class="eyebrow">DETAIL DOKUMEN</div><h2 id="detailTitle">Pengajuan</h2><p id="detailNumber" class="muted small"></p></div><button id="closeDetail" type="button">Tutup</button></div>
+  <div id="detailContent"></div>
+  <div id="detailActions" class="detail-actions"></div>
+ </section>
+ <p id="globalStatus" class="status" aria-live="polite"></p>
+</main>
+</div>
+<script src="/treasury/pda/pda.js"></script>
+</body>
+</html>
