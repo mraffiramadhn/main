@@ -1332,10 +1332,47 @@ select{
   #rosterForm #submitPayment{flex-basis:100%!important}
 }
 
+
+/* Treasury navigation: fixed three-row, three-column action grid. */
+.top-actions{
+ display:grid!important;
+ grid-template-columns:repeat(3,minmax(0,1fr))!important;
+ gap:8px!important;
+ width:min(100%,720px)!important;
+ align-items:stretch!important;
+ justify-content:stretch!important;
+}
+.top-actions>a,.top-actions>button{
+ display:flex!important;
+ align-items:center!important;
+ justify-content:center!important;
+ width:100%!important;
+ min-width:0!important;
+ min-height:40px!important;
+ padding:8px 10px!important;
+ text-align:center!important;
+ white-space:normal!important;
+ overflow-wrap:anywhere!important;
+}
+.top-actions>.action-placeholder{
+ display:block!important;
+ width:100%;
+ min-height:40px;
+ visibility:hidden;
+}
+.top-actions>#themeToggle{gap:7px!important}
+.top-actions>#logoutBtn{display:none}
+.top-actions>#loginToggle{display:none!important}
+.top-actions>#connection{display:none!important}
+@media(max-width:640px){
+ .top-actions{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important;width:100%!important}
+ .top-actions>a,.top-actions>button{min-height:42px!important;padding:8px 5px!important;font-size:11px!important;line-height:1.25!important}
+ .top-actions>.action-placeholder{min-height:42px}
+}
 </style><script src="/turnstile-auth.js" defer></script><link rel="stylesheet" href="/treasury-theme.css?v=10">
 </head>
 <body class="auth-locked treasury-branch treasury-main"><main class="wrap">
-<header class="top"><div class="header-brand"><span class="superadmin-badge" id="superadminBadge" hidden>SUPERADMIN TREASURY</span><div class="eyebrow">CLASS FINANCE · TRANSPARENT & ACCOUNTABLE</div><h1>Treasury <span id="classTitle">X1</span></h1><div class="sub">Pusat transparansi kas kelas · pengelolaan terbatas, informasi terbuka</div></div><div class="header-tools"><div class="header-meta"><span id="headerDate"></span><span id="headerPeriod">Periode berjalan</span><span id="lastUpdated" class="balance-meta" style="display:none"></span></div><div class="top-actions"><span class="pill" id="connection">Menghubungkan…</span><button id="previewMutasi" class="secondary-button" type="button">Preview Data</button><a id="lshMenu" href="/lsh-treasury/" style="display:none;color:var(--cyan);align-self:center">Laporan Saldo Harian</a><a href="/treasury/pda/" style="color:var(--cyan);align-self:center">PDA · Dokumen Anggaran</a><a id="notificationsMenu" href="/treasury/notifications.html" style="display:none;color:var(--cyan);align-self:center">Email & Tagihan</a><a id="accessMenu" href="/access.html" style="display:none;color:var(--cyan);align-self:center">Kelola akses</a><a id="auditMenu" href="/audit.html" style="display:none;color:var(--cyan);align-self:center">Log aktivitas</a><button id="loginToggle">Login bendahara</button><button id="logoutBtn" style="display:none">Keluar</button><button id="themeToggle" class="theme-toggle" type="button" aria-label="Switch to light theme" aria-pressed="true"><span id="themeIcon" aria-hidden="true">☀</span></button></div></div></header>
+<header class="top"><div class="header-brand"><span class="superadmin-badge" id="superadminBadge" hidden>SUPERADMIN TREASURY</span><div class="eyebrow">CLASS FINANCE · TRANSPARENT & ACCOUNTABLE</div><h1>Treasury <span id="classTitle">X1</span></h1><div class="sub">Pusat transparansi kas kelas · pengelolaan terbatas, informasi terbuka</div></div><div class="header-tools"><div class="header-meta"><span id="headerDate"></span><span id="headerPeriod">Periode berjalan</span><span id="lastUpdated" class="balance-meta" style="display:none"></span></div><div class="top-actions" aria-label="Menu Treasury"><button id="previewMutasi" class="secondary-button" type="button">Preview Data</button><a id="lshMenu" href="/lsh-treasury/" style="display:none">LSH</a><a id="notificationsMenu" href="/treasury/notifications.html" style="display:none">Email &amp; Tagihan</a><a id="accessMenu" href="/access.html" style="display:none">Kelola Akses</a><a id="pdaMenu" href="/treasury/pda/">PDA</a><a id="auditMenu" href="/audit.html" style="display:none">Log Aktivitas</a><button id="themeToggle" class="theme-toggle" type="button" aria-label="Atur Mode" aria-pressed="true">Atur Mode <span id="themeIcon" aria-hidden="true">☀</span></button><span class="action-placeholder" aria-hidden="true"></span><button id="logoutBtn" style="display:none">Keluar</button><button id="loginToggle" style="display:none">Login bendahara</button><span id="connection" class="pill" hidden>Menghubungkan…</span></div></div></header>
 <section id="loginBox" class="loginbox"><h2 style="margin:0 0 10px;font-weight:800">Akses Bendahara</h2><div class="formgrid"><div class="field full"><label>Email</label><input id="email" type="email" autocomplete="username" placeholder="Email akun bendahara"></div><div class="field full"><label>Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Password akun"></div></div><div id="turnstile-widget" style="margin:12px 0"></div><div id="turnstile-status" class="status"></div><div class="actions"><button class="primary" id="loginBtn">Login</button><button id="cancelLogin">Tutup</button><a href="/register.html" style="align-self:center;color:var(--cyan);font-size:13px">Belum punya akun? Daftar</a></div><div class="status" id="authStatus">Hanya akun yang diberi izin bendahara yang dapat mengedit.</div></section>
 <section class="stats stats-primary" id="summaryStats">
 <div class="stat stat-total"><div class="label">TOTAL SALDO</div><div class="value" id="total">Rp0</div><div class="hint">Gabungan saldo rekening dan tunai</div></div>
