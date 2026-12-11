@@ -4,6 +4,11 @@ const $=id=>document.getElementById(id);
 const status=(id,msg)=>{const el=$(id);if(el)el.textContent=msg||''};
 const loginButton=$('loginButton');
 const initialLoginLabel=loginButton?.textContent||'Masuk';
+let loginHandler=null;
+if(loginButton)loginButton.addEventListener('click',()=>{
+ if(loginHandler)loginHandler();
+ else status('loginStatus','Layanan autentikasi masih disiapkan. Tunggu beberapa saat lalu coba lagi.');
+});
 status('loginStatus','Menghubungkan layanan autentikasi…');
 let ready=false;
 try{
@@ -331,7 +336,7 @@ function renderArchive(){
 const originalRenderAll=renderAll;
 renderAll=function(){originalRenderAll();renderArchive()};
 function initItems(){if(!$('requestItems').children.length)addItemRow()}
-$('loginButton').onclick=login;
+loginHandler=login;
 $('loginPassword').addEventListener('keydown',e=>{if(e.key==='Enter')login()});
 $('requestForm').addEventListener('submit',createRequest);
 $('addRequestItem').onclick=()=>addItemRow();
