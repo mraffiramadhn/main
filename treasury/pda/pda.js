@@ -222,6 +222,7 @@ async function openDetail(id,mode){
  detailCell('Nominal final',money(req.final_amount))+
  detailCell('Tanggal pencairan',dateLabel(req.disbursement_date))+
  detailCell('Metode pencairan',req.disbursement_method==='bank'?'Rekening':'Tunai')+
+ (req.disbursement_method==='bank'?detailCell('Bank / E-Wallet',esc(req.account_provider_type==='bank'?'Bank':'E-Wallet')+' · '+esc(req.account_provider==='other'?req.account_provider_other:(req.account_provider_label||req.account_provider)))+detailCell('No. Rekening',esc(req.account_number||'—'))+detailCell('Nama Pemilik Rekening',esc(req.account_holder||'—')):'')+
  detailCell('Tanggal pengajuan',timeLabel(req.created_at))+
  detailCell('Revisi aktif','REV-'+String(req.current_revision).padStart(2,'0'))+
  '</div><h3>Rincian penggunaan</h3>'+itemTable(rows)+
@@ -307,7 +308,13 @@ async function createRequest(e){
  const rows=readItems('requestItems'),total=sumItems(rows);
  if(!rows.length){status('requestStatus','Tambahkan minimal satu rincian anggaran.');return}
  if(total<=0){status('requestStatus','Total anggaran harus lebih dari nol.');return}
- const payload={p_project_name:$('projectName').value.trim(),p_person_in_charge:$('personInCharge').value.trim(),p_requested_amount:total,p_disbursement_date:$('disbursementDate').value,p_disbursement_method:$('disbursementMethod').value,p_items:rows};
+ const method=$('disbursementMethod').value;
+ const paymentDetails=method==='bank'?{provider_type:$('accountProviderType').value,provider:$('accountProvider').value,provider_other:$('accountProviderOther')?.value.trim()||'',account_number:$('accountNumber').value.trim(),account_holder:$('accountHolder').value.trim()}:null;
+ if(method==='bank'){
+  if(!paymentDetails.provider_type||!paymentDetails.provider||!paymentDetails.account_number||!paymentDetails.account_holder){status('requestStatus','Lengkapi seluruh informasi rekening tujuan.');return}
+  if(paymentDetails.provider==='other'&&!paymentDetails.provider_other){status('requestStatus','Nama bank/e-wallet lainnya wajib diisi.');return}
+ }
+ const payload={p_project_name:$('projectName').value.trim(),p_person_in_charge:$('personInCharge').value.trim(),p_requested_amount:total,p_disbursement_date:$('disbursementDate').value,p_disbursement_method:method,p_items:rows,p_payment_details:paymentDetails};
  const btn=$('requestForm').querySelector('[type=submit]');btn.disabled=true;status('requestStatus','Mengirim pengajuan…');
  const {data,error}=await sb.rpc('budget_create_request',payload);
  btn.disabled=false;
@@ -329,6 +336,7 @@ function downloadPdf(req){
   'Tanggal pengajuan: '+timeLabel(req.created_at),
   'Tanggal pencairan: '+dateLabel(req.disbursement_date),
   'Metode pencairan: '+(req.disbursement_method==='bank'?'Rekening':'Tunai'),
+  ...(req.disbursement_method==='bank'?['Bank / E-Wallet: '+(req.account_provider==='other'?req.account_provider_other:(req.account_provider_label||req.account_provider)),'No. Rekening: '+(req.account_number||'—'),'Nama Pemilik Rekening: '+(req.account_holder||'—')]:[]),
   'Nominal diajukan: '+money(req.requested_amount),
   'Nominal final: '+money(req.final_amount),
   'Status: '+(statusLabels[req.status]||req.status),
@@ -371,6 +379,18 @@ function renderArchive(){
 }
 const originalRenderAll=renderAll;
 renderAll=function(){originalRenderAll();renderArchive()};
+function updatePaymentFields(){
+ const bank=$('disbursementMethod').value==='bank';
+ const panel=$('paymentDetails');panel.hidden=!bank;if(!bank)return;
+ const type=$('accountProviderType').value,provider=$('accountProvider').value;
+ const options=type==='bank'?[['bca','BCA'],['bni','BNI'],['bri','BRI'],['mandiri','Bank Mandiri'],['other','Bank Lainnya']]:[['dana','DANA'],['gopay','GoPay'],['shopeepay','ShopeePay'],['ovo','OVO'],['other','Lainnya']];
+ $('accountProviderLabel').textContent=type==='bank'?'Nama Bank':'Nama E-Wallet';
+ $('accountProvider').innerHTML='<option value="">Pilih '+(type==='bank'?'bank':'e-wallet')+'</option>'+options.map(([v,l])=>'<option value="'+v+'">'+l+'</option>').join('');
+ if(options.some(x=>x[0]===provider))$('accountProvider').value=provider;
+ const isOther=$('accountProvider').value==='other';
+ $('accountProviderOtherWrap').hidden=!isOther;
+ $('accountProviderOtherLabel').textContent=type==='bank'?'Ketik Nama Bank':'Ketik Nama E-Wallet';
+}
 function initItems(){if(!$('requestItems').children.length)addItemRow()}
 loginHandler=login;
 $('loginPassword').addEventListener('keydown',e=>{if(e.key==='Enter')login()});
@@ -388,6 +408,10 @@ document.querySelectorAll('.pda-nav button[data-page]').forEach(button=>{
   });
  });
 $('disbursementDate').min=today();
+$('disbursementMethod').addEventListener('change',updatePaymentFields);
+$('accountProviderType').addEventListener('change',()=>{$('accountProvider').value='';updatePaymentFields()});
+$('accountProvider').addEventListener('change',updatePaymentFields);
+updatePaymentFields();
 const themeButton=$('themeToggle');
 const applyPdaTheme=(theme)=>{
  const root=document.documentElement;
