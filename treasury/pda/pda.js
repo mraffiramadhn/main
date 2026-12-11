@@ -211,6 +211,7 @@ async function openDetail(id,mode){
  }else if(isTreasurer&&['approved','partially_disbursed'].includes(req.status)){
   const remaining=Number(req.final_amount)-reqPaid;
   actions.innerHTML='<div class="disburse-form"><label>Nominal dicairkan<input id="disburseAmount" type="number" min="1" max="'+remaining+'" value="'+remaining+'"></label><label>Tanggal pencairan<input id="disburseDate" type="date" value="'+today()+'"></label><label>Metode<select id="disburseMethod"><option value="cash" '+(req.disbursement_method==='cash'?'selected':'')+'>Tunai</option><option value="bank" '+(req.disbursement_method==='bank'?'selected':'')+'>Rekening</option></select></label><button class="primary" id="confirmDisbursement">Konfirmasi pencairan</button></div>';
+  $('confirmDisbursement').dataset.idempotencyKey=crypto.randomUUID();
   $('confirmDisbursement').onclick=()=>disburse(req.id);
  }
  actions.innerHTML+='<button id="downloadPdf">Unduh PDF</button><label class="upload-label">Unggah PDF bertanda tangan<input id="signedPdf" type="file" accept="application/pdf"></label>';
@@ -250,7 +251,8 @@ async function disburse(id){
  if(!Number.isSafeInteger(amount)||amount<=0){alert('Masukkan nominal pencairan yang valid.');return}
  if(!confirm('Catat pencairan '+money(amount)+' ke Treasury? Tindakan ini akan menambah transaksi pengeluaran CR pada database Treasury.'))return;
  const btn=$('confirmDisbursement');btn.disabled=true;
- const {data,error}=await sb.rpc('budget_disburse',{p_request_id:id,p_amount:amount,p_disbursement_date:date,p_disbursement_method:method,p_notes:'Pencairan melalui PDA',p_idempotency_key:crypto.randomUUID()});
+ const idempotencyKey=btn.dataset.idempotencyKey||crypto.randomUUID();
+ const {data,error}=await sb.rpc('budget_disburse',{p_request_id:id,p_amount:amount,p_disbursement_date:date,p_disbursement_method:method,p_notes:'Pencairan melalui PDA',p_idempotency_key:idempotencyKey});
  btn.disabled=false;
  if(error){alert('Pencairan gagal: '+error.message);return}
  alert('Pencairan berhasil tercatat di Treasury: '+data.transaction_id);
