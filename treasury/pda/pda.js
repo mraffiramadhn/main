@@ -316,13 +316,6 @@ async function openDocument(docRow){
  if(error){alert('Dokumen tidak dapat dibuka: '+error.message);return}
  window.open(data.signedUrl,'_blank','noopener');
 }
-async function assignRole(e){
- e.preventDefault();const id=$('roleUserId').value.trim(),role=$('roleValue').value;
- if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)){status('roleStatus','UUID pengguna tidak valid.');return}
- const {error}=await sb.rpc('budget_assign_role',{p_user_id:id,p_role:role});
- if(error){status('roleStatus','Gagal menyimpan role: '+error.message);return}
- status('roleStatus','Role '+role+' berhasil disimpan. Pengguna perlu masuk ulang untuk memuat hak akses baru.');
-}
 function renderArchive(){
  const el=$('archiveRequests');
  if(!requests.length){el.innerHTML=empty('Belum ada dokumen.');return}
@@ -339,7 +332,6 @@ $('loginButton').onclick=login;
 $('loginPassword').addEventListener('keydown',e=>{if(e.key==='Enter')login()});
 $('requestForm').addEventListener('submit',createRequest);
 $('addRequestItem').onclick=()=>addItemRow();
-$('roleForm').addEventListener('submit',assignRole);
 $('refreshButton').onclick=()=>loadData().catch(e=>status('globalStatus','Gagal memuat data: '+e.message));
 $('logoutButton').onclick=()=>logoutLocal('Kamu sudah keluar dari PDA.');
 $('closeDetail').onclick=()=>{$('detailPanel').hidden=true;activeRequest=null};
