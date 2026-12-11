@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#303841">
 <link rel="icon" type="image/png" href="/favicon-baru1.png?v=2">
 <link rel="stylesheet" href="/treasury-theme.css">
-<link rel="stylesheet" href="/treasury/pda/pda.css?v=20261211-loginrefresh">
+<link rel="stylesheet" href="/treasury/pda/pda.css?v=20261211-bankfields1">
 <title>PDA — Portal Dokumen Anggaran X1</title>
 <script>
 window.__pdaSdkReady=(async()=>{
@@ -66,6 +66,16 @@ window.__pdaSdkReady=(async()=>{
     <label>Tanggal pencairan<input id="disbursementDate" type="date" required></label>
     <label>Metode pencairan<select id="disbursementMethod" required><option value="cash">Tunai</option><option value="bank">Rekening</option></select></label>
    </div>
+   <div id="paymentDetails" class="payment-details" hidden>
+    <h3>Informasi rekening tujuan</h3>
+    <div class="form-grid">
+     <label>Jenis layanan<select id="accountProviderType"><option value="bank">Bank</option><option value="ewallet">E-Wallet</option></select></label>
+     <label><span id="accountProviderLabel">Nama Bank</span><select id="accountProvider"><option value="">Pilih bank</option><option value="bca">BCA</option><option value="bni">BNI</option><option value="bri">BRI</option><option value="mandiri">Bank Mandiri</option><option value="other">Bank Lainnya</option></select></label>
+     <label id="accountProviderOtherWrap" hidden><span id="accountProviderOtherLabel">Ketik Nama Bank</span><input id="accountProviderOther" maxlength="100" placeholder="Masukkan nama layanan"></label>
+     <label>No. Rekening<input id="accountNumber" required maxlength="80" inputmode="numeric" placeholder="Nomor rekening / akun"></label>
+     <label>Nama Pemilik Rekening<input id="accountHolder" required maxlength="120" placeholder="Nama pemilik rekening"></label>
+    </div>
+   </div>
    <div class="items-head"><div><h3>Rincian penggunaan anggaran</h3><p class="muted small">Tambahkan setiap kebutuhan secara terpisah.</p></div><button id="addRequestItem" type="button">＋ Tambah rincian</button></div>
    <div id="requestItems" class="item-editor"></div>
    <div class="total-row"><span>Total pengajuan</span><strong id="requestTotal">Rp0</strong></div>
@@ -118,7 +128,7 @@ window.addEventListener('unhandledrejection',function(event){
  if(el)el.textContent='Proses PDA gagal: '+(event.reason?.message||String(event.reason||'Kesalahan tidak diketahui'));
 });
 </script>
-<script src="/treasury/pda/pda.js?v=20261211-navfix3"
+<script src="/treasury/pda/pda.js?v=20261211-bankfields1"
  onerror="document.getElementById('loginStatus').textContent='File JavaScript PDA gagal dimuat. Periksa deployment dan jalur file.'"></script>
 </body>
 </html>
