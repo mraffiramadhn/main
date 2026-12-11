@@ -2,6 +2,29 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const status=(id,msg)=>{const el=$(id);if(el)el.textContent=msg||''};
+// Delegasi event dipasang sebelum proses bootstrap asinkron agar tombol tetap terhubung.
+document.addEventListener('submit',event=>{
+ if(event.target?.id!=='requestForm')return;
+ event.preventDefault();
+ status('requestStatus','Klik Kirim Pengajuan diterima. Memvalidasi formulir…');
+ Promise.resolve(createRequest(event)).catch(error=>{
+  const message=error?.message||String(error);
+  status('requestStatus','Pengajuan gagal diproses: '+message);
+  console.error('PDA submit handler failed',error);
+ });
+},true);
+document.addEventListener('click',event=>{
+ const button=event.target?.closest?.('#confirmDisbursement');
+ if(!button)return;
+ event.preventDefault();
+ event.stopImmediatePropagation();
+ status('globalStatus','Klik Konfirmasi Pencairan diterima. Memvalidasi pencairan…');
+ Promise.resolve(disburse(button.dataset.requestId||'' )).catch(error=>{
+  const message=error?.message||String(error);
+  status('globalStatus','Pencairan gagal diproses: '+message);
+  console.error('PDA disbursement click handler failed',error);
+ });
+},true);
 const loginButton=$('loginButton');
 const initialLoginLabel=loginButton?.textContent||'Masuk';
 let loginHandler=null;
@@ -273,8 +296,7 @@ async function openDetail(id,mode){
  }else if(isTreasurer&&['approved','partially_disbursed'].includes(req.status)){
   const remaining=Number(req.final_amount)-reqPaid;
   actions.innerHTML='<div class="disburse-form"><label>Nominal dicairkan<input id="disburseAmount" type="number" min="1" max="'+remaining+'" value="'+remaining+'"></label><label>Tanggal pencairan<input id="disburseDate" type="date" value="'+today()+'"></label><label>Metode<select id="disburseMethod"><option value="cash" '+(req.disbursement_method==='cash'?'selected':'')+'>Tunai</option><option value="bank" '+(req.disbursement_method==='bank'?'selected':'')+'>Rekening</option></select></label><button class="primary" id="confirmDisbursement">Konfirmasi pencairan</button></div>';
-  $('confirmDisbursement').dataset.idempotencyKey=crypto.randomUUID();
-  $('confirmDisbursement').onclick=()=>disburse(req.id);
+  $('confirmDisbursement').dataset.requestId=req.id;
  }
  if(finalPdfReady(req)){
   actions.innerHTML+='<button class="primary" id="downloadPdf" type="button">Unduh PDF Final</button>';
@@ -551,7 +573,7 @@ function updatePaymentFields(){
 function initItems(){if(!$('requestItems').children.length)addItemRow()}
 loginHandler=login;
 $('loginPassword').addEventListener('keydown',e=>{if(e.key==='Enter')login()});
-$('requestForm').addEventListener('submit',createRequest);
+// Submit request ditangani oleh delegated listener di awal bootstrap.
 $('addRequestItem').onclick=()=>addItemRow();
 $('refreshButton').onclick=()=>loadData().catch(e=>status('globalStatus','Gagal memuat data: '+e.message));
 $('logoutButton').onclick=()=>logoutLocal('Kamu sudah keluar dari PDA.');
