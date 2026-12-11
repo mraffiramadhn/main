@@ -186,6 +186,9 @@ async function openDetail(id,mode){
  html+='<h3>Realisasi pencairan</h3>';
  const reqDis=disbursements.filter(d=>d.request_id===req.id);
  html+=reqDis.length?'<div class="audit-list">'+reqDis.map(d=>'<div class="audit-item">'+money(d.amount)+' · '+esc(d.treasury_transaction_id)+' · '+dateLabel(d.disbursement_date)+'</div>').join('')+'</div>':empty('Belum ada pencairan.');
+ const reqDocs=documents.filter(d=>d.request_id===req.id);
+ html+='<h3>Dokumen terarsip</h3>';
+ html+=reqDocs.length?'<div class="audit-list">'+reqDocs.map(d=>'<div class="audit-item"><strong>'+esc(d.document_type==='signed_pdf'?'PDF bertanda tangan':d.document_type==='generated_pdf'?'PDF pengajuan':'Dokumen pendukung')+'</strong><br>'+esc(d.file_name)+' · REV-'+String(d.revision_number).padStart(2,'0')+'<br><button type="button" data-doc-open="'+d.id+'">Buka dokumen</button></div>').join('')+'</div>':empty('Belum ada PDF yang diunggah.');
  html+='<p class="muted small">Catatan terakhir: '+esc(req.workflow_note||'—')+'</p>';
  if(isTreasurer&&['submitted','treasurer_review'].includes(req.status)){
   html+='<h3>Editor revisi Bendahara</h3><p class="muted small">Jika perlu mengubah rincian, edit baris di bawah. Perubahan dikirim kembali ke pemohon sebagai revisi.</p><div id="revisionItems" class="item-editor"></div><div class="total-row"><span>Total revisi</span><strong id="revisionTotal">'+money(sumItems(rows))+'</strong></div><button id="addRevisionItem" type="button">＋ Tambah rincian</button>';
@@ -213,6 +216,7 @@ async function openDetail(id,mode){
  actions.innerHTML+='<button id="downloadPdf">Unduh PDF</button><label class="upload-label">Unggah PDF bertanda tangan<input id="signedPdf" type="file" accept="application/pdf"></label>';
  $('downloadPdf').onclick=()=>downloadPdf(req);
  $('signedPdf').onchange=e=>uploadSigned(req,e.target.files?.[0]);
+ $('detailContent').querySelectorAll('[data-doc-open]').forEach(b=>b.onclick=()=>{const d=documents.find(x=>x.id===b.dataset.docOpen);if(d)openDocument(d)});
  $('detailPanel').hidden=false;$('detailPanel').scrollIntoView({behavior:'smooth',block:'start'});
 }
 async function treasurerAction(id,action){
