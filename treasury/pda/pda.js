@@ -319,7 +319,7 @@ async function createRequest(e){
  const {data,error}=await sb.rpc('budget_create_request',payload);
  btn.disabled=false;
  if(error){status('requestStatus','Pengajuan gagal: '+error.message);return}
- $('requestForm').reset();$('requestItems').innerHTML='';addItemRow();status('requestStatus','Pengajuan berhasil dikirim. Nomor dokumen: '+(requests.find(r=>r.id===data)?.document_number||'sedang dimuat'));
+ $('requestForm').reset();updatePaymentFields();$('requestItems').innerHTML='';addItemRow();status('requestStatus','Pengajuan berhasil dikirim. Nomor dokumen: '+(requests.find(r=>r.id===data)?.document_number||'sedang dimuat'));
  await loadData();const created=requests.find(r=>r.id===data);if(created)alert('Pengajuan berhasil. Nomor dokumen: '+created.document_number);showPage('mine');
 }
 function downloadPdf(req){
@@ -383,11 +383,16 @@ function updatePaymentFields(){
  const bank=$('disbursementMethod').value==='bank';
  const panel=$('paymentDetails');panel.hidden=!bank;if(!bank)return;
  const type=$('accountProviderType').value,provider=$('accountProvider').value;
- const options=type==='bank'?[['bca','BCA'],['bni','BNI'],['bri','BRI'],['mandiri','Bank Mandiri'],['other','Bank Lainnya']]:[['dana','DANA'],['gopay','GoPay'],['shopeepay','ShopeePay'],['ovo','OVO'],['other','Lainnya']];
+ const options=type==='bank'?[['BCA','BCA'],['BNI','BNI'],['BRI','BRI'],['Bank Mandiri','Bank Mandiri'],['other','Bank Lainnya']]:[['DANA','DANA'],['GoPay','GoPay'],['Shopeepay','ShopeePay'],['OVO','OVO'],['other','Lainnya']];
  $('accountProviderLabel').textContent=type==='bank'?'Nama Bank':'Nama E-Wallet';
  $('accountProvider').innerHTML='<option value="">Pilih '+(type==='bank'?'bank':'e-wallet')+'</option>'+options.map(([v,l])=>'<option value="'+v+'">'+l+'</option>').join('');
  if(options.some(x=>x[0]===provider))$('accountProvider').value=provider;
  const isOther=$('accountProvider').value==='other';
+ $('accountProviderType').required=bank;
+ $('accountProvider').required=bank;
+ $('accountNumber').required=bank;
+ $('accountHolder').required=bank;
+ $('accountProviderOther').required=bank&&isOther;
  $('accountProviderOtherWrap').hidden=!isOther;
  $('accountProviderOtherLabel').textContent=type==='bank'?'Ketik Nama Bank':'Ketik Nama E-Wallet';
 }
