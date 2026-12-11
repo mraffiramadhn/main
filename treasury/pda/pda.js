@@ -154,44 +154,20 @@ function updateFormTotal(containerId='requestItems'){
  const total=$('revisionTotal');if(total&&containerId==='revisionItems')total.textContent=money(sum);
 }
 function showPage(name){
- document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
- const page=$('page-'+name);if(page)page.classList.add('active');
- document.querySelectorAll('.pda-nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===name));
- $('detailPanel').hidden=true;activeRequest=null;
-}
-function detailCell(label,value){return '<div class="detail-cell"><span>'+label+'</span><strong>'+value+'</strong></div>'}
-function itemTable(rows){
- return '<div class="tablewrap"><table class="detail-table"><thead><tr><th>No.</th><th>Uraian</th><th>Volume</th><th>Harga</th><th>Subtotal</th></tr></thead><tbody>'+
- rows.map((x,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(x.description)+'</td><td>'+esc(x.quantity)+' '+esc(x.unit)+'</td><td>'+money(x.unit_price)+'</td><td>'+money(x.subtotal)+'</td></tr>').join('')+
- '</tbody></table></div>';
-}
-async function openDetail(id,mode){
- const req=requests.find(r=>r.id===id);if(!req)return;
- activeRequest=req;
- const rows=currentItems(req),reqApprovals=approvalsFor(req),reqPaid=paidFor(req);
- $('detailTitle').textContent=req.project_name;
- $('detailNumber').textContent=req.document_number;
- let html='<div class="detail-grid">'+
- detailCell('Penanggung jawab',esc(req.person_in_charge))+
- detailCell('Status','<span class="status-tag '+statusClass(req.status)+'">'+esc(statusLabels[req.status]||req.status)+'</span>')+
- detailCell('Nominal diajukan',money(req.requested_amount))+
- detailCell('Nominal final',money(req.final_amount))+
- detailCell('Tanggal pencairan',dateLabel(req.disbursement_date))+
- detailCell('Metode pencairan',req.disbursement_method==='bank'?'Rekening':'Tunai')+
- detailCell('Tanggal pengajuan',timeLabel(req.created_at))+
- detailCell('Revisi aktif','REV-'+String(req.current_revision).padStart(2,'0'))+
- '</div><h3>Rincian penggunaan</h3>'+itemTable(rows)+
- '<h3>Persetujuan</h3>';
- html+=reqApprovals.length?'<div class="audit-list">'+reqApprovals.map(a=>'<div class="audit-item"><strong>'+esc(a.approval_stage==='treasurer'?'Bendahara 1':'Ketua Kelas')+' · '+esc(a.decision==='approved'?'Disetujui':'Ditolak')+'</strong><br>'+esc(a.approval_number)+'<br>'+timeLabel(a.decided_at)+'<br>'+esc(a.notes||'—')+'</div>').join('')+'</div>':empty('Belum ada keputusan persetujuan.');
- html+='<h3>Realisasi pencairan</h3>';
- const reqDis=disbursements.filter(d=>d.request_id===req.id);
- html+=reqDis.length?'<div class="audit-list">'+reqDis.map(d=>'<div class="audit-item">'+money(d.amount)+' · '+esc(d.treasury_transaction_id)+' · '+dateLabel(d.disbursement_date)+'</div>').join('')+'</div>':empty('Belum ada pencairan.');
- const reqDocs=documents.filter(d=>d.request_id===req.id);
- html+='<h3>Dokumen terarsip</h3>';
- html+=reqDocs.length?'<div class="audit-list">'+reqDocs.map(d=>'<div class="audit-item"><strong>'+esc(d.document_type==='signed_pdf'?'PDF bertanda tangan':d.document_type==='generated_pdf'?'PDF pengajuan':'Dokumen pendukung')+'</strong><br>'+esc(d.file_name)+' · REV-'+String(d.revision_number).padStart(2,'0')+'<br><button type="button" data-doc-open="'+d.id+'">Buka dokumen</button></div>').join('')+'</div>':empty('Belum ada PDF yang diunggah.');
- html+='<p class="muted small">Catatan terakhir: '+esc(req.workflow_note||'—')+'</p>';
- if(isTreasurer&&['submitted','treasurer_review'].includes(req.status)){
-  html+='<h3>Editor revisi Bendahara</h3><p class="muted small">Jika perlu mengubah rincian, edit baris di bawah. Perubahan dikirim kembali ke pemohon sebagai revisi.</p><div id="revisionItems" class="item-editor"></div><div class="total-row"><span>Total revisi</span><strong id="revisionTotal">'+money(sumItems(rows))+'</strong></div><button id="addRevisionItem" type="button">＋ Tambah rincian</button>';
+  const nav=document.querySelector('.pda-nav');
+  const target=$('page-'+name);
+  const trigger=nav?.querySelector('button[data-page="'+CSS.escape(name)+'"]');
+  if(!target||!trigger||trigger.hidden||target.hidden)return false;
+  document.querySelectorAll('#appShell .page').forEach(section=>{
+   section.classList.remove('active');section.hidden=true;section.setAttribute('aria-hidden','true');
+  });
+  document.querySelectorAll('.pda-nav button[data-page]').forEach(button=>{
+   const active=button===trigger;button.classList.toggle('active',active);
+   button.setAttribute('aria-current',active?'page':'false');
+  });
+  target.hidden=false;target.classList.add('active');target.setAttribute('aria-hidden','false');
+  const detail=$('detailPanel');if(detail)detail.hidden=true;
+  activeRequest=null;return true;
  }
  $('detailContent').innerHTML=html;
  const actions=$('detailActions');actions.innerHTML='';
@@ -335,7 +311,12 @@ $('addRequestItem').onclick=()=>addItemRow();
 $('refreshButton').onclick=()=>loadData().catch(e=>status('globalStatus','Gagal memuat data: '+e.message));
 $('logoutButton').onclick=()=>logoutLocal('Kamu sudah keluar dari PDA.');
 $('closeDetail').onclick=()=>{$('detailPanel').hidden=true;activeRequest=null};
-document.querySelectorAll('.pda-nav button').forEach(b=>b.onclick=()=>showPage(b.dataset.page));
+const pdaNavigator=$('.pda-nav');
+ if(pdaNavigator)pdaNavigator.addEventListener('click',event=>{
+  const button=event.target.closest('button[data-page]');
+  if(!button||!pdaNavigator.contains(button)||button.hidden)return;
+  event.preventDefault();showPage(button.dataset.page);
+ });
 $('disbursementDate').min=today();
 $('themeToggle').onclick=()=>{const root=document.documentElement;const next=root.dataset.theme==='dark'?'light':'dark';root.dataset.theme=next;try{localStorage.setItem('ramaspace-theme',next)}catch(e){}$('themeToggle').textContent=next==='dark'?'☀':'☾'};
 try{const saved=localStorage.getItem('ramaspace-theme');if(saved==='light')document.documentElement.dataset.theme='light';$('themeToggle').textContent=document.documentElement.dataset.theme==='dark'?'☀':'☾'}catch(e){}
