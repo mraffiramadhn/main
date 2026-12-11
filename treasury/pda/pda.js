@@ -1,9 +1,26 @@
 (async()=>{
 'use strict';
-const ready=await window.__pdaSdkReady;
 const $=id=>document.getElementById(id);
 const status=(id,msg)=>{const el=$(id);if(el)el.textContent=msg||''};
-if(!ready){status('loginStatus','SDK Supabase gagal dimuat. Muat ulang halaman.');return}
+const loginButton=$('loginButton');
+const initialLoginLabel=loginButton?.textContent||'Masuk';
+status('loginStatus','Menghubungkan layanan autentikasi…');
+let ready=false;
+try{
+ ready=await Promise.race([
+  Promise.resolve(window.__pdaSdkReady),
+  new Promise((_,reject)=>setTimeout(()=>reject(new Error('Waktu tunggu SDK Supabase habis.')),18000))
+ ]);
+}catch(e){
+ status('loginStatus','Autentikasi belum siap: '+(e.message||String(e)));
+ if(loginButton){loginButton.disabled=true;loginButton.textContent='Belum siap'}
+ return;
+}
+if(!ready||!window.supabase?.createClient){
+ status('loginStatus','SDK Supabase gagal dimuat. Periksa koneksi/CDN lalu muat ulang.');
+ if(loginButton){loginButton.disabled=true;loginButton.textContent='Belum siap'}
+ return;
+}
 const SUPABASE_URL='https://ynrdhuhykzsuxsbauvkd.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_zrvPiE6yzvsfmoHt6hEFFg_Qv82LoKA';
 const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
@@ -64,20 +81,30 @@ async function enterApp(){
  await loadData();
 }
 async function login(){
- const btn=$('loginButton');if(btn.disabled)return;
- const email=$('loginEmail').value.trim(),password=$('loginPassword').value;
+ const btn=$('loginButton');if(!btn||btn.disabled)return;
+ const email=$('loginEmail')?.value.trim()||'',password=$('loginPassword')?.value||'';
  if(!email||!password){status('loginStatus','Isi email dan password terlebih dahulu.');return}
- btn.disabled=true;status('loginStatus','Memverifikasi akun…');
+ btn.disabled=true;btn.textContent='Memproses…';status('loginStatus','Memverifikasi CAPTCHA dan akun…');
  try{
+  if(!window.ramaTurnstile?.getToken)throw new Error('Layanan verifikasi Cloudflare belum siap. Muat ulang halaman.');
   const token=await window.ramaTurnstile.getToken();
+  status('loginStatus','CAPTCHA berhasil. Memeriksa akun Supabase…');
   const {data,error}=await sb.auth.signInWithPassword({email,password,options:{captchaToken:token}});
-  window.ramaTurnstile.reset();
+  try{window.ramaTurnstile.reset()}catch(_){}
   if(error)throw error;
+  if(!data?.user)throw new Error('Autentikasi tidak mengembalikan data pengguna.');
   currentUser=data.user;
+  status('loginStatus','Akun berhasil diverifikasi. Menyiapkan dashboard…');
   await enterApp();
-  status('loginStatus','Login berhasil.');
- }catch(e){currentUser=null;try{await sb.auth.signOut({scope:'local'})}catch(_){}showLogin('Login gagal: '+(e.message||String(e)));try{window.ramaTurnstile.reset()}catch(_){}}
- finally{btn.disabled=false}
+  status('globalStatus','Login berhasil.');
+ }catch(e){
+  currentUser=null;
+  try{await sb.auth.signOut({scope:'local'})}catch(_){}
+  showLogin('Login gagal: '+(e?.message||String(e)));
+  try{window.ramaTurnstile?.reset()}catch(_){}
+ }finally{
+  btn.disabled=false;btn.textContent=initialLoginLabel;
+ }
 }
 async function loadData(){
  status('globalStatus','Memuat data PDA…');
@@ -321,9 +348,22 @@ $('disbursementDate').min=today();
 $('themeToggle').onclick=()=>{const root=document.documentElement;const next=root.dataset.theme==='dark'?'light':'dark';root.dataset.theme=next;try{localStorage.setItem('ramaspace-theme',next)}catch(e){}$('themeToggle').textContent=next==='dark'?'☀':'☾'};
 try{const saved=localStorage.getItem('ramaspace-theme');if(saved==='light')document.documentElement.dataset.theme='light';$('themeToggle').textContent=document.documentElement.dataset.theme==='dark'?'☀':'☾'}catch(e){}
 initItems();
-try{await window.ramaTurnstile?.init()}catch(e){status('turnstile-status',e.message)}
-const {data:{session}}=await sb.auth.getSession();
+status('loginStatus','SDK autentikasi siap. Menyiapkan verifikasi Cloudflare…');
+try{
+ await Promise.race([
+  window.ramaTurnstile?.init(),
+  new Promise((_,reject)=>setTimeout(()=>reject(new Error('Waktu tunggu Cloudflare Turnstile habis.')),12000))
+ ]);
+}catch(e){status('turnstile-status',e.message||String(e));}
+const {data:{session},error:sessionError}=await sb.auth.getSession();
+if(sessionError)throw sessionError;
 if(session?.user){currentUser=session.user;try{await enterApp()}catch(e){await logoutLocal('Akses PDA belum siap: '+e.message)}}
-else showLogin('Masuk menggunakan akun Treasury.');
+else showLogin('Layanan autentikasi siap. Silakan masuk menggunakan akun Treasury.');
 sb.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){currentUser=null;showLogin('Sesi telah berakhir. Silakan masuk kembali.')}});
-})().catch(e=>{console.error('PDA boot error',e);const el=document.getElementById('globalStatus');if(el)el.textContent='PDA gagal dimuat: '+(e.message||String(e))});
+})().catch(e=>{
+ console.error('PDA boot error',e);
+ const msg='PDA gagal diinisialisasi: '+(e?.message||String(e));
+ const login=document.getElementById('loginStatus');if(login)login.textContent=msg;
+ const global=document.getElementById('globalStatus');if(global)global.textContent=msg;
+ const btn=document.getElementById('loginButton');if(btn){btn.disabled=true;btn.textContent='Belum siap'}
+});
