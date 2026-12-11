@@ -76,7 +76,7 @@ async function login(){
   currentUser=data.user;
   await enterApp();
   status('loginStatus','Login berhasil.');
- }catch(e){currentUser=null;status('loginStatus','Login gagal: '+(e.message||String(e)));try{window.ramaTurnstile.reset()}catch(_){}}
+ }catch(e){currentUser=null;try{await sb.auth.signOut({scope:'local'})}catch(_){}showLogin('Login gagal: '+(e.message||String(e)));try{window.ramaTurnstile.reset()}catch(_){}}
  finally{btn.disabled=false}
 }
 async function loadData(){
