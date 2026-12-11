@@ -1,0 +1,31 @@
+name: Validate PDA
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'treasury/pda/**'
+      - '.github/workflows/validate-pda.yml'
+  pull_request:
+    paths:
+      - 'treasury/pda/**'
+      - '.github/workflows/validate-pda.yml'
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Check PDA JavaScript syntax
+        run: node --check treasury/pda/pda.js
+      - name: Validate page references
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          html = Path('treasury/pda/index.html').read_text()
+          for target in ('/treasury/pda/pda.css', '/treasury/pda/pda.js', '/turnstile-auth.js', '/treasury-theme.css'):
+              assert target in html, f'Missing page reference: {target}'
+          assert 'KBH/RDA' in Path('treasury/pda/pda.js').read_text() or 'document_number' in Path('treasury/pda/pda.js').read_text()
+          print('PDA asset references validated')
+          PY
