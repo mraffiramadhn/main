@@ -189,7 +189,7 @@ function showPage(name){
  const nav=document.querySelector('.pda-nav');
  const target=$('page-'+name);
  const trigger=nav?.querySelector('button[data-page="'+CSS.escape(name)+'"]');
- if(!target||!trigger||trigger.hidden||target.hidden)return false;
+ if(!target||!trigger||trigger.hidden)return false;
  document.querySelectorAll('#appShell .page').forEach(section=>{
   section.classList.remove('active');section.hidden=true;section.setAttribute('aria-hidden','true');
  });
