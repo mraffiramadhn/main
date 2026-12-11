@@ -360,22 +360,54 @@ async function disburse(id){
 }
 async function createRequest(e){
  e.preventDefault();
+ const form=$('requestForm');
+ const btn=form?.querySelector('[type=submit]');
+ if(!form||!btn||btn.disabled)return;
+ const originalLabel=btn.textContent;
  const rows=readItems('requestItems'),total=sumItems(rows);
- if(!rows.length){status('requestStatus','Tambahkan minimal satu rincian anggaran.');return}
- if(total<=0){status('requestStatus','Total anggaran harus lebih dari nol.');return}
+ if(!rows.length){status('requestStatus','Tambahkan minimal satu rincian anggaran yang valid.');return}
+ if(rows.length>30){status('requestStatus','Maksimal 30 rincian untuk satu pengajuan.');return}
+ if(!Number.isSafeInteger(total)||total<=0){status('requestStatus','Total anggaran harus berupa nominal rupiah yang valid dan lebih dari nol.');return}
+ const projectName=$('projectName').value.trim();
+ const personInCharge=$('personInCharge').value.trim();
+ const disbursementDate=$('disbursementDate').value;
+ if(projectName.length<2||personInCharge.length<2){status('requestStatus','Nama proyek dan penanggung jawab wajib diisi minimal 2 karakter.');return}
+ if(!disbursementDate){status('requestStatus','Tentukan tanggal pencairan terlebih dahulu.');return}
  const method=$('disbursementMethod').value;
  const paymentDetails=method==='bank'?{provider_type:$('accountProviderType').value,provider:$('accountProvider').value,provider_other:$('accountProviderOther')?.value.trim()||'',account_number:$('accountNumber').value.trim(),account_holder:$('accountHolder').value.trim()}:null;
  if(method==='bank'){
   if(!paymentDetails.provider_type||!paymentDetails.provider||!paymentDetails.account_number||!paymentDetails.account_holder){status('requestStatus','Lengkapi seluruh informasi rekening tujuan.');return}
   if(paymentDetails.provider==='other'&&!paymentDetails.provider_other){status('requestStatus','Nama bank/e-wallet lainnya wajib diisi.');return}
  }
- const payload={p_project_name:$('projectName').value.trim(),p_person_in_charge:$('personInCharge').value.trim(),p_requested_amount:total,p_disbursement_date:$('disbursementDate').value,p_disbursement_method:method,p_items:rows,p_payment_details:paymentDetails};
- const btn=$('requestForm').querySelector('[type=submit]');btn.disabled=true;status('requestStatus','Mengirim pengajuan…');
- const {data,error}=await sb.rpc('budget_create_request',payload);
- btn.disabled=false;
- if(error){status('requestStatus','Pengajuan gagal: '+error.message);return}
- $('requestForm').reset();updatePaymentFields();$('requestItems').innerHTML='';addItemRow();status('requestStatus','Pengajuan berhasil dikirim. Nomor dokumen: '+(requests.find(r=>r.id===data)?.document_number||'sedang dimuat'));
- await loadData();const created=requests.find(r=>r.id===data);if(created)alert('Pengajuan berhasil. Nomor dokumen: '+created.document_number);showPage('mine');
+ const payload={p_project_name:projectName,p_person_in_charge:personInCharge,p_requested_amount:total,p_disbursement_date:disbursementDate,p_disbursement_method:method,p_items:rows,p_payment_details:paymentDetails};
+ btn.disabled=true;btn.textContent='Mengirim…';
+ status('requestStatus','Mengirim pengajuan ke server. Jangan tutup halaman dulu…');
+ let createdId=null;
+ try{
+  const {data,error}=await sb.rpc('budget_create_request',payload);
+  if(error)throw error;
+  if(!data||typeof data!=='string')throw new Error('Server tidak mengembalikan ID pengajuan. Periksa daftar pengajuan sebelum mencoba mengirim ulang.');
+  createdId=data;
+ }catch(e){
+  const message=e?.message||e?.details||e?.hint||String(e);
+  status('requestStatus','Pengajuan gagal dikirim: '+message);
+  console.error('PDA create request failed',e);
+  return;
+ }finally{
+  btn.disabled=false;btn.textContent=originalLabel;
+ }
+ form.reset();updatePaymentFields();$('requestItems').innerHTML='';addItemRow();
+ status('requestStatus','Pengajuan berhasil dikirim. Memuat nomor dokumen…');
+ try{
+  await loadData();
+  const created=requests.find(r=>r.id===createdId);
+  status('requestStatus','Pengajuan berhasil dikirim. Nomor dokumen: '+(created?.document_number||'ID '+createdId));
+  showPage('mine');
+  if(created)openDetail(created.id,'mine');
+ }catch(e){
+  status('requestStatus','Pengajuan sudah berhasil dikirim (ID '+createdId+'), tetapi daftar belum berhasil diperbarui: '+(e?.message||String(e))+'. Gunakan tombol Muat Ulang untuk memperbarui daftar.');
+  console.error('PDA refresh after create failed',e);
+ }
 }
 function downloadPdf(req){
  const decisions=finalApprovalDecisionsFor(req);
