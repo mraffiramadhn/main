@@ -3,6 +3,24 @@
 const $=id=>document.getElementById(id);
 const status=(id,msg)=>{const el=$(id);if(el)el.textContent=msg||''};
 // Delegasi event dipasang sebelum proses bootstrap asinkron agar tombol tetap terhubung.
+document.addEventListener('click',event=>{
+ const button=event.target?.closest?.('#requestForm button[type="submit"],#requestForm input[type="submit"]');
+ if(!button)return;
+ event.preventDefault();
+ event.stopImmediatePropagation();
+ const form=$('requestForm');
+ if(!form)return;
+ if(!form.reportValidity()){
+  status('requestStatus','Periksa kembali kolom wajib yang belum valid.');
+  return;
+ }
+ status('requestStatus','Klik Kirim Pengajuan diterima. Memvalidasi formulir…');
+ Promise.resolve(createRequest({preventDefault(){}})).catch(error=>{
+  const message=error?.message||String(error);
+  status('requestStatus','Pengajuan gagal diproses: '+message);
+  console.error('PDA submit button handler failed',error);
+ });
+},true);
 document.addEventListener('submit',event=>{
  if(event.target?.id!=='requestForm')return;
  event.preventDefault();
