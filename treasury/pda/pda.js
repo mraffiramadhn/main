@@ -133,6 +133,15 @@ async function loadData(){
 }
 function currentItems(req){return items.filter(x=>x.request_id===req.id&&x.revision_number===req.current_revision).sort((a,b)=>a.line_no-b.line_no)}
 function approvalsFor(req){return approvals.filter(x=>x.request_id===req.id)}
+function finalApprovalsFor(req){
+ const current=approvalsFor(req).filter(a=>Number(a.revision_number)===Number(req.current_revision));
+ const pick=stage=>[...current].reverse().find(a=>a.approval_stage===stage&&a.decision==='approved'&&/^[A-Z0-9]{20}$/.test(a.esignature_code||''));
+ const treasurer=pick('treasurer'),chairman=pick('chairman');
+ return treasurer&&chairman?[treasurer,chairman]:[];
+}
+function finalPdfReady(req){
+ return ['approved','partially_disbursed','disbursed'].includes(req.status)&&finalApprovalsFor(req).length===2;
+}
 function paidFor(req){return disbursements.filter(x=>x.request_id===req.id).reduce((n,x)=>n+Number(x.amount||0),0)}
 function card(req,mode){
  const current=Number(req.final_amount||req.requested_amount||0);
@@ -227,7 +236,7 @@ async function openDetail(id,mode){
  detailCell('Revisi aktif','REV-'+String(req.current_revision).padStart(2,'0'))+
  '</div><h3>Rincian penggunaan</h3>'+itemTable(rows)+
  '<h3>Persetujuan</h3>';
- html+=reqApprovals.length?'<div class="audit-list">'+reqApprovals.map(a=>'<div class="audit-item"><strong>'+esc(a.approval_stage==='treasurer'?'Bendahara 1':'Ketua Kelas')+' · '+esc(a.decision==='approved'?'Disetujui':'Ditolak')+'</strong><br>'+esc(a.approval_number)+'<br>'+timeLabel(a.decided_at)+'<br>'+esc(a.notes||'—')+'</div>').join('')+'</div>':empty('Belum ada keputusan persetujuan.');
+ html+=reqApprovals.length?'<div class="audit-list">'+reqApprovals.map(a=>'<div class="audit-item"><strong>'+esc(a.approval_stage==='treasurer'?'Bendahara 1':'Ketua Kelas')+' · '+esc(a.decision==='approved'?'Disetujui':'Ditolak')+'</strong><br>'+esc(a.approval_number)+(a.esignature_code?'<br><strong>E-Signature Code: '+esc(a.esignature_code)+'</strong>':'')+'<br>'+timeLabel(a.decided_at)+'<br>'+esc(a.notes||'—')+'</div>').join('')+'</div>':empty('Belum ada keputusan persetujuan.');
  html+='<h3>Realisasi pencairan</h3>';
  const reqDis=disbursements.filter(d=>d.request_id===req.id);
  html+=reqDis.length?'<div class="audit-list">'+reqDis.map(d=>'<div class="audit-item">'+money(d.amount)+' · '+esc(d.treasury_transaction_id)+' · '+dateLabel(d.disbursement_date)+'</div>').join('')+'</div>':empty('Belum ada pencairan.');
@@ -259,9 +268,9 @@ async function openDetail(id,mode){
   $('confirmDisbursement').dataset.idempotencyKey=crypto.randomUUID();
   $('confirmDisbursement').onclick=()=>disburse(req.id);
  }
- actions.innerHTML+='<button id="downloadPdf">Unduh PDF</button><label class="upload-label">Unggah PDF bertanda tangan<input id="signedPdf" type="file" accept="application/pdf"></label>';
- $('downloadPdf').onclick=()=>downloadPdf(req);
- $('signedPdf').onchange=e=>uploadSigned(req,e.target.files?.[0]);
+ const canDownloadFinal=finalPdfReady(req);
+ actions.innerHTML+=canDownloadFinal?'<button class="primary" id="downloadPdf">Unduh PDF Final</button>':'<button id="downloadPdf" disabled>Unduh PDF Final</button><p class="muted small">PDF Final aktif setelah persetujuan Bendahara dan Ketua Kelas lengkap.</p>';
+ const pdfButton=$('downloadPdf');if(pdfButton)pdfButton.onclick=()=>downloadPdf(req);
  $('detailContent').querySelectorAll('[data-doc-open]').forEach(b=>b.onclick=()=>{const d=documents.find(x=>x.id===b.dataset.docOpen);if(d)openDocument(d)});
  $('detailPanel').hidden=false;$('detailPanel').scrollIntoView({behavior:'smooth',block:'start'});
 }
@@ -339,9 +348,22 @@ async function createRequest(e){
  await loadData();const created=requests.find(r=>r.id===data);if(created)alert('Pengajuan berhasil. Nomor dokumen: '+created.document_number);showPage('mine');
 }
 function downloadPdf(req){
- const {jsPDF}=window.jspdf||{};if(!jsPDF){alert('Generator PDF belum siap.');return}
+ const aps=finalApprovalsFor(req);
+ if(!finalPdfReady(req)||aps.length!==2){
+  alert('PDF Final belum tersedia. Persetujuan Bendahara dan Ketua Kelas untuk revisi aktif harus lengkap.');
+  return;
+ }
+ const {jsPDF}=window.jspdf||{};
+ if(!jsPDF){alert('Generator PDF belum siap.');return}
  const doc=new jsPDF({unit:'mm',format:'a4'});
- const rows=currentItems(req),aps=approvalsFor(req);
+ if(typeof doc.autoTable!=='function'){alert('Komponen tabel PDF belum siap. Muat ulang halaman.');return}
+ const rows=currentItems(req);
+ doc.setProperties({
+  title:'Dokumen Anggaran Final '+req.document_number,
+  subject:'Dokumen anggaran yang telah disetujui Bendahara dan Ketua Kelas',
+  author:'RamaSpace Treasury',
+  creator:'Portal Dokumen Anggaran'
+ });
  doc.setFont('helvetica','bold');doc.setFontSize(15);doc.text('DOKUMEN ANGGARAN KELAS X-1',14,18);
  doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text('RamaSpace Treasury · Portal Dokumen Anggaran',14,24);
  doc.setFont('helvetica','bold');doc.text('Nomor: '+req.document_number,14,32);
@@ -356,28 +378,33 @@ function downloadPdf(req){
   'Nominal diajukan: '+money(req.requested_amount),
   'Nominal final: '+money(req.final_amount),
   'Status: '+(statusLabels[req.status]||req.status),
-  'Revisi: REV-'+String(req.current_revision).padStart(2,'0')
+  'Revisi disetujui: REV-'+String(req.current_revision).padStart(2,'0')
  ];
- let y=40;lines.forEach(t=>{doc.text(t,14,y);y+=6});
- doc.autoTable({startY:y+2,head:[['No','Rincian','Jumlah','Satuan','Harga satuan','Subtotal']],body:rows.map((x,i)=>[i+1,x.description,x.quantity,x.unit,money(x.unit_price),money(x.subtotal)]),styles:{fontSize:8,cellPadding:2},headStyles:{fillColor:[48,56,65]}});
- y=doc.lastAutoTable.finalY+9;doc.setFont('helvetica','bold');doc.text('Persetujuan',14,y);y+=6;doc.setFont('helvetica','normal');
- aps.forEach(a=>{doc.text((a.approval_stage==='treasurer'?'Bendahara 1':'Ketua Kelas')+' · '+a.decision.toUpperCase(),14,y);y+=5;doc.text(a.approval_number,14,y);y+=6});
- y=Math.max(y+10,doc.lastAutoTable.finalY+25);
- if(y>245){doc.addPage();y=25}
- doc.setFont('helvetica','normal');doc.text('Pemohon',30,y,{align:'center'});doc.text('Bendahara 1',105,y,{align:'center'});doc.text('Ketua Kelas',175,y,{align:'center'});
- doc.text('(________________)',30,y+25,{align:'center'});doc.text('(________________)',105,y+25,{align:'center'});doc.text('(________________)',175,y+25,{align:'center'});
- doc.save(req.document_number.replaceAll('/','-')+'.pdf');
-}
-async function uploadSigned(req,file){
- if(!file)return;if(file.type!=='application/pdf'){alert('File harus berformat PDF.');return}
- if(file.size>10*1024*1024){alert('Ukuran PDF maksimal 10 MB.');return}
- const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
- const path=req.id+'/'+Date.now()+'-'+safe;
- const {error:uploadError}=await sb.storage.from('budget-documents').upload(path,file,{contentType:'application/pdf',upsert:false});
- if(uploadError){alert('Upload PDF gagal: '+uploadError.message);return}
- const {error:metaError}=await sb.from('budget_documents').insert({request_id:req.id,revision_number:req.current_revision,document_type:'signed_pdf',storage_path:path,file_name:file.name,uploaded_by:currentUser.id});
- if(metaError){alert('File terunggah, tetapi metadata arsip gagal disimpan: '+metaError.message);return}
- alert('PDF bertanda tangan berhasil diarsipkan.');await loadData();openDetail(req.id,'archive');
+ let y=40;lines.forEach(t=>{doc.text(doc.splitTextToSize(String(t),180),14,y);y+=6});
+ doc.autoTable({
+  startY:y+2,
+  head:[['No','Rincian','Jumlah','Satuan','Harga satuan','Subtotal']],
+  body:rows.map((x,i)=>[i+1,x.description,x.quantity,x.unit,money(x.unit_price),money(x.subtotal)]),
+  styles:{fontSize:8,cellPadding:2},
+  headStyles:{fillColor:[48,56,65]}
+ });
+ y=doc.lastAutoTable.finalY+12;
+ if(y>230){doc.addPage();y=24}
+ doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text('PENGESAHAN DIGITAL',14,y);y+=8;
+ const cardW=88,cardH=44,xPositions=[14,108];
+ aps.forEach((a,i)=>{
+  const x=xPositions[i],role=a.approval_stage==='treasurer'?'BENDAHARA 1':'KETUA KELAS';
+  doc.setDrawColor(120);doc.roundedRect(x,y,cardW,cardH,2,2,'S');
+  doc.setFont('helvetica','bold');doc.setFontSize(9);doc.text(role,x+4,y+8);
+  doc.setFont('helvetica','normal');doc.setFontSize(7);doc.text('Disetujui pada: '+timeLabel(a.decided_at),x+4,y+15);
+  doc.setFont('helvetica','bold');doc.text('E-SIGNATURE CODE',x+4,y+24);
+  doc.setFontSize(10);doc.text(a.esignature_code,x+4,y+32);
+  doc.setFont('helvetica','normal');doc.setFontSize(6.5);doc.text('Kode tercatat pada database PDA Treasury',x+4,y+39);
+ });
+ y+=cardH+8;
+ doc.setFont('helvetica','normal');doc.setFontSize(8);
+ doc.text(doc.splitTextToSize('Dokumen ini telah disetujui secara digital oleh Bendahara 1 dan Ketua Kelas. Kedua E-Signature Code bersifat unik, tersimpan pada sistem, dan terkait dengan nomor dokumen serta revisi yang tercantum.',180),14,y);
+ doc.save(req.document_number.replaceAll('/','-')+'-FINAL-REV-'+String(req.current_revision).padStart(2,'0')+'.pdf');
 }
 async function openDocument(docRow){
  const {data,error}=await sb.storage.from('budget-documents').createSignedUrl(docRow.storage_path,120);
