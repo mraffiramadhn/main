@@ -1072,3 +1072,10 @@ body.pda-page:has(#appShell:not([hidden])) .pda-header .header-tools{
 @media(prefers-reduced-motion:reduce){
  body.pda-page:has(#loginCard:not([hidden])) *{transition:none!important}
 }
+
+.payment-details{margin:16px 0;padding:16px;border:1px solid var(--border-subtle);border-radius:14px;background:var(--bg-elevated)}
+.payment-details[hidden]{display:none!important}
+.payment-details h3{margin:0 0 8px;font-size:16px}
+.payment-details .form-grid{margin:10px 0 0}
+.payment-details label[hidden]{display:none!important}
+@media(max-width:640px){.payment-details .form-grid{grid-template-columns:minmax(0,1fr)}}
