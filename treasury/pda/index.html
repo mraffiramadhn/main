@@ -92,11 +92,7 @@ window.__pdaSdkReady=(async()=>{
  </section>
  <section id="page-admin" class="page" data-role-page="superadmin">
   <div class="section-head"><div><div class="eyebrow">SUPERADMIN</div><h2>Pengaturan akses PDA</h2><p class="muted">Tetapkan akun Ketua Kelas menggunakan UUID akun Supabase Auth.</p></div></div>
-  <form id="roleForm" class="pda-card">
-   <label>UUID pengguna<input id="roleUserId" required placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"></label>
-   <label>Role PDA<select id="roleValue"><option value="chairman">Ketua Kelas</option></select></label>
-   <button class="primary" type="submit">Simpan role</button><p id="roleStatus" class="status"></p>
-  </form>
+  <div class="pda-card"><h3>Pengaturan role</h3><p class="muted">Penetapan dan pencabutan role Ketua Kelas dilakukan terpusat melalui halaman Kelola Akses Treasury. Role PDA tidak mengubah hak akses transaksi Treasury.</p><a class="button-link" href="/access.html">Buka Kelola Akses Treasury →</a></div>
   <div class="pda-card"><h3>Audit aktivitas PDA</h3><div id="auditRows" class="audit-list"></div></div>
  </section>
  <section id="detailPanel" class="pda-card detail-panel" hidden>
