@@ -1,0 +1,350 @@
+(async()=>{
+'use strict';
+const ready=await window.__pdaSdkReady;
+const $=id=>document.getElementById(id);
+const status=(id,msg)=>{const el=$(id);if(el)el.textContent=msg||''};
+if(!ready){status('loginStatus','SDK Supabase gagal dimuat. Muat ulang halaman.');return}
+const SUPABASE_URL='https://ynrdhuhykzsuxsbauvkd.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY='sb_publishable_zrvPiE6yzvsfmoHt6hEFFg_Qv82LoKA';
+const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=v=>'Rp'+Number(v||0).toLocaleString('id-ID');
+const dateLabel=v=>v?new Date(v+'T00:00:00').toLocaleDateString('id-ID',{day:'2-digit',month:'short',year:'numeric'}):'—';
+const timeLabel=v=>v?new Date(v).toLocaleString('id-ID'):'—';
+const statusLabels={draft:'Draft',submitted:'Menunggu Bendahara',treasurer_review:'Diperiksa Bendahara',applicant_revision_review:'Menunggu respons pemohon',chairman_review:'Menunggu Ketua',approved:'Disetujui · menunggu pencairan',rejected:'Ditolak',revision_rejected:'Revisi ditolak pemohon',cancelled:'Dibatalkan',partially_disbursed:'Dicairkan sebagian',disbursed:'Sudah dicairkan'};
+const statusClass=s=>['approved','disbursed'].includes(s)?'good':['rejected','revision_rejected','cancelled'].includes(s)?'bad':'wait';
+let currentUser=null,treasuryRole=null,budgetRole=null,isTreasurer=false,isChairman=false,isSuperadmin=false;
+let requests=[],items=[],approvals=[],disbursements=[],documents=[],auditRows=[],activeRequest=null,guardTimer=null,guardBusy=false;
+const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Jakarta'});
+function showLogin(message){$('loginCard').hidden=false;$('appShell').hidden=true;if(message)status('loginStatus',message)}
+function showApp(){ $('loginCard').hidden=true;$('appShell').hidden=false }
+function setRoleUI(){
+ const label=isSuperadmin?'Bendahara 1 · Superadmin':isTreasurer?'Bendahara 1':isChairman?'Ketua Kelas':'Pemohon';
+ $('roleLabel').textContent=label;
+ document.querySelectorAll('[data-role="treasurer"]').forEach(el=>el.hidden=!isTreasurer);
+ document.querySelectorAll('[data-role="chairman"]').forEach(el=>el.hidden=!isChairman);
+ document.querySelectorAll('[data-role="superadmin"]').forEach(el=>el.hidden=!isSuperadmin);
+ document.querySelectorAll('[data-role-page]').forEach(el=>{const r=el.dataset.rolePage;el.hidden=!(r==='treasurer'?isTreasurer:r==='chairman'?isChairman:isSuperadmin)});
+}
+async function registerSession(){
+ const {data,error}=await sb.rpc('treasury_register_session');
+ if(error||data!==true)throw error||new Error('Sesi perangkat gagal didaftarkan');
+ const valid=await sb.rpc('treasury_session_valid');
+ if(valid.error||valid.data!==true)throw valid.error||new Error('Sesi tidak valid');
+}
+function startGuard(){if(guardTimer)clearInterval(guardTimer);guardTimer=setInterval(checkSession,30000)}
+async function checkSession(){
+ if(!currentUser||guardBusy)return;
+ guardBusy=true;
+ try{const {data,error}=await sb.rpc('treasury_session_valid');if(error||data!==true){await logoutLocal('Sesi berakhir atau akun digunakan di perangkat lain. Silakan login kembali.')}}catch(e){await logoutLocal('Sesi tidak dapat diverifikasi. Silakan login kembali.')}
+ finally{guardBusy=false}
+}
+async function logoutLocal(msg){
+ if(guardTimer)clearInterval(guardTimer);guardTimer=null;
+ try{await sb.auth.signOut({scope:'local'})}catch(e){}
+ currentUser=null;showLogin(msg||'Kamu sudah keluar.');
+}
+async function loadRoles(){
+ const [t,b]=await Promise.all([
+  sb.from('treasury_roles').select('role').eq('user_id',currentUser.id).maybeSingle(),
+  sb.from('budget_user_roles').select('role').eq('user_id',currentUser.id).maybeSingle()
+ ]);
+ if(t.error)throw t.error;if(b.error)throw b.error;
+ treasuryRole=t.data?.role||null;budgetRole=b.data?.role||null;
+ isSuperadmin=treasuryRole==='superadmin';
+ isTreasurer=isSuperadmin||budgetRole==='treasurer';
+ isChairman=budgetRole==='chairman';
+ setRoleUI();
+}
+async function enterApp(){
+ await registerSession();
+ await loadRoles();
+ showApp();startGuard();
+ $('sessionLabel').textContent='Login: '+(currentUser.email||'akun aktif')+' · sesi maksimal 12 jam';
+ await loadData();
+}
+async function login(){
+ const btn=$('loginButton');if(btn.disabled)return;
+ const email=$('loginEmail').value.trim(),password=$('loginPassword').value;
+ if(!email||!password){status('loginStatus','Isi email dan password terlebih dahulu.');return}
+ btn.disabled=true;status('loginStatus','Memverifikasi akun…');
+ try{
+  const token=await window.ramaTurnstile.getToken();
+  const {data,error}=await sb.auth.signInWithPassword({email,password,options:{captchaToken:token}});
+  window.ramaTurnstile.reset();
+  if(error)throw error;
+  currentUser=data.user;
+  await enterApp();
+  status('loginStatus','Login berhasil.');
+ }catch(e){currentUser=null;status('loginStatus','Login gagal: '+(e.message||String(e)));try{window.ramaTurnstile.reset()}catch(_){}}
+ finally{btn.disabled=false}
+}
+async function loadData(){
+ status('globalStatus','Memuat data PDA…');
+ const {data,error}=await sb.from('budget_requests').select('*').order('created_at',{ascending:false});
+ if(error)throw error;
+ requests=data||[];
+ const ids=requests.map(r=>r.id);
+ items=[];approvals=[];disbursements=[];documents=[];auditRows=[];
+ if(ids.length){
+  const [i,a,d,docs]=await Promise.all([
+   sb.from('budget_request_items').select('*').in('request_id',ids).order('revision_number').order('line_no'),
+   sb.from('budget_approvals').select('*').in('request_id',ids).order('decided_at'),
+   sb.from('budget_disbursements').select('*').in('request_id',ids).order('confirmed_at'),
+   sb.from('budget_documents').select('*').in('request_id',ids).order('created_at')
+  ]);
+  for(const r of [i,a,d,docs])if(r.error)throw r.error;
+  items=i.data||[];approvals=a.data||[];disbursements=d.data||[];documents=docs.data||[];
+ }
+ if(isSuperadmin){const {data,error:aErr}=await sb.from('budget_audit_log').select('*').order('created_at',{ascending:false}).limit(100);if(aErr)throw aErr;auditRows=data||[]}
+ renderAll();status('globalStatus','Data diperbarui '+new Date().toLocaleTimeString('id-ID'));
+}
+function currentItems(req){return items.filter(x=>x.request_id===req.id&&x.revision_number===req.current_revision).sort((a,b)=>a.line_no-b.line_no)}
+function approvalsFor(req){return approvals.filter(x=>x.request_id===req.id)}
+function paidFor(req){return disbursements.filter(x=>x.request_id===req.id).reduce((n,x)=>n+Number(x.amount||0),0)}
+function card(req,mode){
+ const current=Number(req.final_amount||req.requested_amount||0);
+ return '<article class="request-card"><div><h3>'+esc(req.project_name)+'</h3><p>'+esc(req.document_number)+'</p><p>PJ: '+esc(req.person_in_charge)+' · '+money(current)+'</p><div class="request-meta"><span class="status-tag '+statusClass(req.status)+'">'+esc(statusLabels[req.status]||req.status)+'</span><span class="status-tag">REV-'+String(req.current_revision).padStart(2,'0')+'</span><span class="status-tag">'+dateLabel(req.disbursement_date)+'</span></div></div><button type="button" data-open="'+req.id+'">Detail</button></article>';
+}
+function empty(msg){return '<div class="empty-state">'+esc(msg)+'</div>'}
+function renderList(id,list,mode,emptyText){
+ const el=$(id);if(!el)return;
+ el.innerHTML=list.length?list.map(r=>card(r,mode)).join(''):empty(emptyText);
+ el.querySelectorAll('[data-open]').forEach(b=>b.addEventListener('click',()=>openDetail(b.dataset.open,mode)));
+}
+function renderAll(){
+ const visible=requests;
+ const total=visible.length,waiting=visible.filter(r=>['submitted','treasurer_review','applicant_revision_review','chairman_review'].includes(r.status)).length;
+ const approved=visible.filter(r=>['approved','partially_disbursed','disbursed'].includes(r.status)).length;
+ const realized=disbursements.reduce((n,d)=>n+Number(d.amount||0),0);
+ $('stats').innerHTML=[
+  ['Total pengajuan',total],['Menunggu proses',waiting],['Disetujui',approved],['Realisasi pencairan',money(realized)]
+ ].map(([a,b])=>'<div class="pda-stat"><span>'+a+'</span><strong>'+b+'</strong></div>').join('');
+ renderList('recentRequests',visible.slice(0,5),'recent','Belum ada pengajuan anggaran.');
+ renderList('myRequests',visible.filter(r=>r.applicant_id===currentUser.id),'mine','Kamu belum mengirim pengajuan.');
+ renderList('treasurerRequests',isTreasurer?visible.filter(r=>['submitted','treasurer_review'].includes(r.status)):[],'treasurer','Tidak ada pengajuan yang menunggu Bendahara.');
+ renderList('chairmanRequests',isChairman?visible.filter(r=>r.status==='chairman_review'):[],'chairman','Tidak ada pengajuan yang menunggu Ketua.');
+ renderList('disbursementRequests',isTreasurer?visible.filter(r=>['approved','partially_disbursed'].includes(r.status)):[],'disbursement','Belum ada anggaran yang menunggu pencairan.');
+ renderList('archiveRequests',visible,'archive','Belum ada arsip dokumen.');
+ if(isSuperadmin)$('auditRows').innerHTML=auditRows.length?auditRows.map(a=>'<div class="audit-item"><strong>'+esc(a.action)+'</strong><br>'+esc(a.actor_email||'Sistem')+' · '+timeLabel(a.created_at)+'<br>'+esc(JSON.stringify(a.details||{}))+'</div>').join(''):empty('Belum ada aktivitas.');
+}
+function addItemRow(containerId='requestItems',item={}){
+ const box=$(containerId);const row=document.createElement('div');row.className='item-row';
+ row.innerHTML='<label class="wide">Kebutuhan / keterangan<input data-item-description maxlength="240" placeholder="Contoh: Konsumsi peserta" value="'+esc(item.description||'')+'"></label>'+
+ '<label>Jumlah<input data-item-qty type="number" min="0.01" step="0.01" value="'+esc(item.quantity??1)+'"></label>'+
+ '<label>Satuan<input data-item-unit maxlength="30" value="'+esc(item.unit||'pcs')+'"></label>'+
+ '<label>Harga satuan<input data-item-price type="number" min="0" step="1" value="'+esc(item.unit_price??0)+'"></label>'+
+ '<button class="remove-item" type="button" aria-label="Hapus rincian">×</button>';
+ row.querySelector('.remove-item').onclick=()=>{row.remove();updateFormTotal(containerId)};
+ row.querySelectorAll('input').forEach(i=>i.addEventListener('input',()=>updateFormTotal(containerId)));
+ box.appendChild(row);updateFormTotal(containerId);
+}
+function readItems(containerId){
+ return [...$(containerId).querySelectorAll('.item-row')].map(row=>({
+  description:row.querySelector('[data-item-description]').value.trim(),
+  quantity:Number(row.querySelector('[data-item-qty]').value||0),
+  unit:row.querySelector('[data-item-unit]').value.trim()||'pcs',
+  unit_price:Number(row.querySelector('[data-item-price]').value||0)
+ })).filter(x=>x.description&&x.quantity>0&&x.unit_price>=0);
+}
+function sumItems(rows){return rows.reduce((n,x)=>n+Math.round(x.quantity*x.unit_price),0)}
+function updateFormTotal(containerId='requestItems'){
+ const rows=readItems(containerId),sum=sumItems(rows);
+ if(containerId==='requestItems')$('requestTotal').textContent=money(sum);
+ const total=$('revisionTotal');if(total&&containerId==='revisionItems')total.textContent=money(sum);
+}
+function showPage(name){
+ document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+ const page=$('page-'+name);if(page)page.classList.add('active');
+ document.querySelectorAll('.pda-nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===name));
+ $('detailPanel').hidden=true;activeRequest=null;
+}
+function detailCell(label,value){return '<div class="detail-cell"><span>'+label+'</span><strong>'+value+'</strong></div>'}
+function itemTable(rows){
+ return '<div class="tablewrap"><table class="detail-table"><thead><tr><th>No.</th><th>Uraian</th><th>Volume</th><th>Harga</th><th>Subtotal</th></tr></thead><tbody>'+
+ rows.map((x,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(x.description)+'</td><td>'+esc(x.quantity)+' '+esc(x.unit)+'</td><td>'+money(x.unit_price)+'</td><td>'+money(x.subtotal)+'</td></tr>').join('')+
+ '</tbody></table></div>';
+}
+async function openDetail(id,mode){
+ const req=requests.find(r=>r.id===id);if(!req)return;
+ activeRequest=req;
+ const rows=currentItems(req),reqApprovals=approvalsFor(req),reqPaid=paidFor(req);
+ $('detailTitle').textContent=req.project_name;
+ $('detailNumber').textContent=req.document_number;
+ let html='<div class="detail-grid">'+
+ detailCell('Penanggung jawab',esc(req.person_in_charge))+
+ detailCell('Status','<span class="status-tag '+statusClass(req.status)+'">'+esc(statusLabels[req.status]||req.status)+'</span>')+
+ detailCell('Nominal diajukan',money(req.requested_amount))+
+ detailCell('Nominal final',money(req.final_amount))+
+ detailCell('Tanggal pencairan',dateLabel(req.disbursement_date))+
+ detailCell('Metode pencairan',req.disbursement_method==='bank'?'Rekening':'Tunai')+
+ detailCell('Tanggal pengajuan',timeLabel(req.created_at))+
+ detailCell('Revisi aktif','REV-'+String(req.current_revision).padStart(2,'0'))+
+ '</div><h3>Rincian penggunaan</h3>'+itemTable(rows)+
+ '<h3>Persetujuan</h3>';
+ html+=reqApprovals.length?'<div class="audit-list">'+reqApprovals.map(a=>'<div class="audit-item"><strong>'+esc(a.approval_stage==='treasurer'?'Bendahara 1':'Ketua Kelas')+' · '+esc(a.decision==='approved'?'Disetujui':'Ditolak')+'</strong><br>'+esc(a.approval_number)+'<br>'+timeLabel(a.decided_at)+'<br>'+esc(a.notes||'—')+'</div>').join('')+'</div>':empty('Belum ada keputusan persetujuan.');
+ html+='<h3>Realisasi pencairan</h3>';
+ const reqDis=disbursements.filter(d=>d.request_id===req.id);
+ html+=reqDis.length?'<div class="audit-list">'+reqDis.map(d=>'<div class="audit-item">'+money(d.amount)+' · '+esc(d.treasury_transaction_id)+' · '+dateLabel(d.disbursement_date)+'</div>').join('')+'</div>':empty('Belum ada pencairan.');
+ html+='<p class="muted small">Catatan terakhir: '+esc(req.workflow_note||'—')+'</p>';
+ if(isTreasurer&&['submitted','treasurer_review'].includes(req.status)){
+  html+='<h3>Editor revisi Bendahara</h3><p class="muted small">Jika perlu mengubah rincian, edit baris di bawah. Perubahan dikirim kembali ke pemohon sebagai revisi.</p><div id="revisionItems" class="item-editor"></div><div class="total-row"><span>Total revisi</span><strong id="revisionTotal">'+money(sumItems(rows))+'</strong></div><button id="addRevisionItem" type="button">＋ Tambah rincian</button>';
+ }
+ $('detailContent').innerHTML=html;
+ const actions=$('detailActions');actions.innerHTML='';
+ if(isTreasurer&&['submitted','treasurer_review'].includes(req.status)){
+  actions.innerHTML='<button class="primary" id="approveTreasurer">Setujui ke Ketua</button><button id="reviseTreasurer">Kirim revisi ke pemohon</button><button class="danger" id="rejectTreasurer">Tolak pengajuan</button>';
+  const edit=$('revisionItems');rows.forEach(x=>addItemRow('revisionItems',x));
+  $('addRevisionItem').onclick=()=>addItemRow('revisionItems');
+  $('approveTreasurer').onclick=()=>treasurerAction(req.id,'approve');
+  $('reviseTreasurer').onclick=()=>treasurerAction(req.id,'revise');
+  $('rejectTreasurer').onclick=()=>treasurerAction(req.id,'reject');
+ }else if(req.applicant_id===currentUser.id&&req.status==='applicant_revision_review'){
+  actions.innerHTML='<button class="primary" id="acceptRevision">Terima revisi</button><button class="danger" id="rejectRevision">Tolak revisi</button>';
+  $('acceptRevision').onclick=()=>applicantRespond(req.id,true);$('rejectRevision').onclick=()=>applicantRespond(req.id,false);
+ }else if(isChairman&&req.status==='chairman_review'){
+  actions.innerHTML='<button class="primary" id="approveChairman">Setujui anggaran</button><button class="danger" id="rejectChairman">Tolak pengajuan</button>';
+  $('approveChairman').onclick=()=>chairmanAction(req.id,'approve');$('rejectChairman').onclick=()=>chairmanAction(req.id,'reject');
+ }else if(isTreasurer&&['approved','partially_disbursed'].includes(req.status)){
+  const remaining=Number(req.final_amount)-reqPaid;
+  actions.innerHTML='<div class="disburse-form"><label>Nominal dicairkan<input id="disburseAmount" type="number" min="1" max="'+remaining+'" value="'+remaining+'"></label><label>Tanggal pencairan<input id="disburseDate" type="date" value="'+today()+'"></label><label>Metode<select id="disburseMethod"><option value="cash" '+(req.disbursement_method==='cash'?'selected':'')+'>Tunai</option><option value="bank" '+(req.disbursement_method==='bank'?'selected':'')+'>Rekening</option></select></label><button class="primary" id="confirmDisbursement">Konfirmasi pencairan</button></div>';
+  $('confirmDisbursement').onclick=()=>disburse(req.id);
+ }
+ actions.innerHTML+='<button id="downloadPdf">Unduh PDF</button><label class="upload-label">Unggah PDF bertanda tangan<input id="signedPdf" type="file" accept="application/pdf"></label>';
+ $('downloadPdf').onclick=()=>downloadPdf(req);
+ $('signedPdf').onchange=e=>uploadSigned(req,e.target.files?.[0]);
+ $('detailPanel').hidden=false;$('detailPanel').scrollIntoView({behavior:'smooth',block:'start'});
+}
+async function treasurerAction(id,action){
+ let notes=prompt(action==='reject'?'Alasan penolakan Bendahara:':action==='revise'?'Catatan revisi Bendahara:':'Catatan persetujuan (opsional):','')||'';
+ let payload={p_request_id:id,p_action:action,p_notes:notes,p_items:null};
+ if(action==='revise'){
+  const rows=readItems('revisionItems');
+  if(!rows.length){alert('Isi minimal satu rincian revisi.');return}
+  payload.p_items=rows;
+  if(sumItems(rows)<=0){alert('Total revisi harus lebih dari nol.');return}
+ }
+ const {data,error}=await sb.rpc('budget_treasurer_action',payload);
+ if(error){alert('Aksi Bendahara gagal: '+error.message);return}
+ await loadData();openDetail(id,'treasurer');
+}
+async function applicantRespond(id,accept){
+ const notes=prompt(accept?'Catatan penerimaan revisi (opsional):':'Alasan menolak revisi:', '')||'';
+ const {error}=await sb.rpc('budget_applicant_revision_response',{p_request_id:id,p_accept:accept,p_notes:notes});
+ if(error){alert('Respons revisi gagal: '+error.message);return}
+ await loadData();openDetail(id,'mine');
+}
+async function chairmanAction(id,decision){
+ const notes=prompt(decision==='approve'?'Catatan persetujuan Ketua (opsional):':'Alasan penolakan Ketua:', '')||'';
+ const {error}=await sb.rpc('budget_chairman_action',{p_request_id:id,p_decision:decision,p_notes:notes});
+ if(error){alert('Keputusan Ketua gagal: '+error.message);return}
+ await loadData();openDetail(id,'chairman');
+}
+async function disburse(id){
+ const req=requests.find(r=>r.id===id);if(!req)return;
+ const amount=Number($('disburseAmount').value),date=$('disburseDate').value,method=$('disburseMethod').value;
+ if(!Number.isSafeInteger(amount)||amount<=0){alert('Masukkan nominal pencairan yang valid.');return}
+ if(!confirm('Catat pencairan '+money(amount)+' ke Treasury? Tindakan ini akan menambah transaksi pengeluaran CR pada database Treasury.'))return;
+ const btn=$('confirmDisbursement');btn.disabled=true;
+ const {data,error}=await sb.rpc('budget_disburse',{p_request_id:id,p_amount:amount,p_disbursement_date:date,p_disbursement_method:method,p_notes:'Pencairan melalui PDA',p_idempotency_key:crypto.randomUUID()});
+ btn.disabled=false;
+ if(error){alert('Pencairan gagal: '+error.message);return}
+ alert('Pencairan berhasil tercatat di Treasury: '+data.transaction_id);
+ await loadData();openDetail(id,'disbursement');
+}
+async function createRequest(e){
+ e.preventDefault();
+ const rows=readItems('requestItems'),total=sumItems(rows);
+ if(!rows.length){status('requestStatus','Tambahkan minimal satu rincian anggaran.');return}
+ if(total<=0){status('requestStatus','Total anggaran harus lebih dari nol.');return}
+ const payload={p_project_name:$('projectName').value.trim(),p_person_in_charge:$('personInCharge').value.trim(),p_requested_amount:total,p_disbursement_date:$('disbursementDate').value,p_disbursement_method:$('disbursementMethod').value,p_items:rows};
+ const btn=$('requestForm').querySelector('[type=submit]');btn.disabled=true;status('requestStatus','Mengirim pengajuan…');
+ const {data,error}=await sb.rpc('budget_create_request',payload);
+ btn.disabled=false;
+ if(error){status('requestStatus','Pengajuan gagal: '+error.message);return}
+ $('requestForm').reset();$('requestItems').innerHTML='';addItemRow();status('requestStatus','Pengajuan berhasil dikirim. Nomor dokumen: '+(requests.find(r=>r.id===data)?.document_number||'sedang dimuat'));
+ await loadData();const created=requests.find(r=>r.id===data);if(created)alert('Pengajuan berhasil. Nomor dokumen: '+created.document_number);showPage('mine');
+}
+function downloadPdf(req){
+ const {jsPDF}=window.jspdf||{};if(!jsPDF){alert('Generator PDF belum siap.');return}
+ const doc=new jsPDF({unit:'mm',format:'a4'});
+ const rows=currentItems(req),aps=approvalsFor(req);
+ doc.setFont('helvetica','bold');doc.setFontSize(15);doc.text('DOKUMEN ANGGARAN KELAS X-1',14,18);
+ doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text('RamaSpace Treasury · Portal Dokumen Anggaran',14,24);
+ doc.setFont('helvetica','bold');doc.text('Nomor: '+req.document_number,14,32);
+ doc.setFont('helvetica','normal');
+ const lines=[
+  'Nama kegiatan: '+req.project_name,
+  'Penanggung jawab: '+req.person_in_charge,
+  'Tanggal pengajuan: '+timeLabel(req.created_at),
+  'Tanggal pencairan: '+dateLabel(req.disbursement_date),
+  'Metode pencairan: '+(req.disbursement_method==='bank'?'Rekening':'Tunai'),
+  'Nominal diajukan: '+money(req.requested_amount),
+  'Nominal final: '+money(req.final_amount),
+  'Status: '+(statusLabels[req.status]||req.status),
+  'Revisi: REV-'+String(req.current_revision).padStart(2,'0')
+ ];
+ let y=40;lines.forEach(t=>{doc.text(t,14,y);y+=6});
+ doc.autoTable({startY:y+2,head:[['No','Rincian','Jumlah','Satuan','Harga satuan','Subtotal']],body:rows.map((x,i)=>[i+1,x.description,x.quantity,x.unit,money(x.unit_price),money(x.subtotal)]),styles:{fontSize:8,cellPadding:2},headStyles:{fillColor:[48,56,65]}});
+ y=doc.lastAutoTable.finalY+9;doc.setFont('helvetica','bold');doc.text('Persetujuan',14,y);y+=6;doc.setFont('helvetica','normal');
+ aps.forEach(a=>{doc.text((a.approval_stage==='treasurer'?'Bendahara 1':'Ketua Kelas')+' · '+a.decision.toUpperCase(),14,y);y+=5;doc.text(a.approval_number,14,y);y+=6});
+ y=Math.max(y+10,doc.lastAutoTable.finalY+25);
+ if(y>245){doc.addPage();y=25}
+ doc.setFont('helvetica','normal');doc.text('Pemohon',30,y,{align:'center'});doc.text('Bendahara 1',105,y,{align:'center'});doc.text('Ketua Kelas',175,y,{align:'center'});
+ doc.text('(________________)',30,y+25,{align:'center'});doc.text('(________________)',105,y+25,{align:'center'});doc.text('(________________)',175,y+25,{align:'center'});
+ doc.save(req.document_number.replaceAll('/','-')+'.pdf');
+}
+async function uploadSigned(req,file){
+ if(!file)return;if(file.type!=='application/pdf'){alert('File harus berformat PDF.');return}
+ if(file.size>10*1024*1024){alert('Ukuran PDF maksimal 10 MB.');return}
+ const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
+ const path=req.id+'/'+Date.now()+'-'+safe;
+ const {error:uploadError}=await sb.storage.from('budget-documents').upload(path,file,{contentType:'application/pdf',upsert:false});
+ if(uploadError){alert('Upload PDF gagal: '+uploadError.message);return}
+ const {error:metaError}=await sb.from('budget_documents').insert({request_id:req.id,revision_number:req.current_revision,document_type:'signed_pdf',storage_path:path,file_name:file.name,uploaded_by:currentUser.id});
+ if(metaError){alert('File terunggah, tetapi metadata arsip gagal disimpan: '+metaError.message);return}
+ alert('PDF bertanda tangan berhasil diarsipkan.');await loadData();openDetail(req.id,'archive');
+}
+async function openDocument(docRow){
+ const {data,error}=await sb.storage.from('budget-documents').createSignedUrl(docRow.storage_path,120);
+ if(error){alert('Dokumen tidak dapat dibuka: '+error.message);return}
+ window.open(data.signedUrl,'_blank','noopener');
+}
+async function assignRole(e){
+ e.preventDefault();const id=$('roleUserId').value.trim(),role=$('roleValue').value;
+ if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)){status('roleStatus','UUID pengguna tidak valid.');return}
+ const {error}=await sb.rpc('budget_assign_role',{p_user_id:id,p_role:role});
+ if(error){status('roleStatus','Gagal menyimpan role: '+error.message);return}
+ status('roleStatus','Role '+role+' berhasil disimpan. Pengguna perlu masuk ulang untuk memuat hak akses baru.');
+}
+function renderArchive(){
+ const el=$('archiveRequests');
+ if(!requests.length){el.innerHTML=empty('Belum ada dokumen.');return}
+ el.innerHTML=requests.map(r=>{
+  const docs=documents.filter(d=>d.request_id===r.id);
+  return '<article class="request-card"><div><h3>'+esc(r.project_name)+'</h3><p>'+esc(r.document_number)+'</p><div class="request-meta"><span class="status-tag">'+esc(statusLabels[r.status]||r.status)+'</span><span class="status-tag">'+docs.length+' file arsip</span></div></div><button data-archive-open="'+r.id+'">Buka arsip</button></article>';
+ }).join('');
+ el.querySelectorAll('[data-archive-open]').forEach(b=>b.onclick=()=>openDetail(b.dataset.archiveOpen,'archive'));
+}
+const originalRenderAll=renderAll;
+renderAll=function(){originalRenderAll();renderArchive()};
+function initItems(){if(!$('requestItems').children.length)addItemRow()}
+$('loginButton').onclick=login;
+$('loginPassword').addEventListener('keydown',e=>{if(e.key==='Enter')login()});
+$('requestForm').addEventListener('submit',createRequest);
+$('addRequestItem').onclick=()=>addItemRow();
+$('roleForm').addEventListener('submit',assignRole);
+$('refreshButton').onclick=()=>loadData().catch(e=>status('globalStatus','Gagal memuat data: '+e.message));
+$('logoutButton').onclick=()=>logoutLocal('Kamu sudah keluar dari PDA.');
+$('closeDetail').onclick=()=>{$('detailPanel').hidden=true;activeRequest=null};
+document.querySelectorAll('.pda-nav button').forEach(b=>b.onclick=()=>showPage(b.dataset.page));
+$('disbursementDate').min=today();
+$('themeToggle').onclick=()=>{const root=document.documentElement;const next=root.dataset.theme==='dark'?'light':'dark';root.dataset.theme=next;try{localStorage.setItem('ramaspace-theme',next)}catch(e){}$('themeToggle').textContent=next==='dark'?'☀':'☾'};
+try{const saved=localStorage.getItem('ramaspace-theme');if(saved==='light')document.documentElement.dataset.theme='light';$('themeToggle').textContent=document.documentElement.dataset.theme==='dark'?'☀':'☾'}catch(e){}
+initItems();
+try{await window.ramaTurnstile?.init()}catch(e){status('turnstile-status',e.message)}
+const {data:{session}}=await sb.auth.getSession();
+if(session?.user){currentUser=session.user;try{await enterApp()}catch(e){await logoutLocal('Akses PDA belum siap: '+e.message)}}
+else showLogin('Masuk menggunakan akun Treasury.');
+sb.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){currentUser=null;showLogin('Sesi telah berakhir. Silakan masuk kembali.')}});
+})().catch(e=>{console.error('PDA boot error',e);const el=document.getElementById('globalStatus');if(el)el.textContent='PDA gagal dimuat: '+(e.message||String(e))});
