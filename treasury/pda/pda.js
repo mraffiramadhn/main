@@ -266,17 +266,33 @@ async function openDetail(id,mode){
  $('detailPanel').hidden=false;$('detailPanel').scrollIntoView({behavior:'smooth',block:'start'});
 }
 async function treasurerAction(id,action){
- let notes=prompt(action==='reject'?'Alasan penolakan Bendahara:':action==='revise'?'Catatan revisi Bendahara:':'Catatan persetujuan (opsional):','')||'';
- let payload={p_request_id:id,p_action:action,p_notes:notes,p_items:null};
+ const button=$(action==='approve'?'approveTreasurer':action==='revise'?'reviseTreasurer':'rejectTreasurer');
+ const originalLabel=button?.textContent||'Proses';
+ let notes='';
+ if(action==='reject'||action==='revise'){
+  const answer=prompt(action==='reject'?'Alasan penolakan Bendahara:':'Catatan revisi Bendahara:','');
+  if(answer===null)return;
+  notes=answer.trim();
+ }
+ const payload={p_request_id:id,p_action:action,p_notes:notes,p_items:null};
  if(action==='revise'){
   const rows=readItems('revisionItems');
   if(!rows.length){alert('Isi minimal satu rincian revisi.');return}
   payload.p_items=rows;
   if(sumItems(rows)<=0){alert('Total revisi harus lebih dari nol.');return}
  }
- const {data,error}=await sb.rpc('budget_treasurer_action',payload);
- if(error){alert('Aksi Bendahara gagal: '+error.message);return}
- await loadData();openDetail(id,'treasurer');
+ if(button){button.disabled=true;button.textContent='Memproses…'}
+ try{
+  const {data,error}=await sb.rpc('budget_treasurer_action',payload);
+  if(error)throw error;
+  if(!data?.ok)throw new Error('Server tidak mengonfirmasi tindakan Bendahara.');
+  status('globalStatus',action==='approve'?'Pengajuan berhasil diteruskan ke Ketua Kelas.':action==='revise'?'Revisi berhasil dikirim ke pemohon.':'Pengajuan berhasil ditolak.');
+  await loadData();openDetail(id,'treasurer');
+  alert(action==='approve'?'Pengajuan berhasil disetujui Bendahara dan diteruskan ke Ketua Kelas.':action==='revise'?'Revisi berhasil dikirim ke pemohon.':'Pengajuan berhasil ditolak.');
+ }catch(e){
+  alert('Aksi Bendahara gagal: '+(e?.message||String(e)));
+  if(button){button.disabled=false;button.textContent=originalLabel}
+ }
 }
 async function applicantRespond(id,accept){
  const notes=prompt(accept?'Catatan penerimaan revisi (opsional):':'Alasan menolak revisi:', '')||'';
