@@ -379,7 +379,7 @@ $('addRequestItem').onclick=()=>addItemRow();
 $('refreshButton').onclick=()=>loadData().catch(e=>status('globalStatus','Gagal memuat data: '+e.message));
 $('logoutButton').onclick=()=>logoutLocal('Kamu sudah keluar dari PDA.');
 $('closeDetail').onclick=()=>{$('detailPanel').hidden=true;activeRequest=null};
-const pdaNavigator=$('.pda-nav');
+const pdaNavigator=document.querySelector('.pda-nav');
  if(pdaNavigator)pdaNavigator.addEventListener('click',event=>{
   const button=event.target.closest('button[data-page]');
   if(!button||!pdaNavigator.contains(button)||button.hidden)return;
