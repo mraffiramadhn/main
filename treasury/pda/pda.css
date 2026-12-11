@@ -349,3 +349,444 @@
 @media(prefers-reduced-motion:reduce){
  .pda-page *{scroll-behavior:auto!important;transition-duration:.01ms!important}
 }
+
+
+/* ==========================================================
+   PDA UI REFRESH — Login, top bar, profile, navigation, dashboard
+   Presentation only. Existing JavaScript and IDs are untouched.
+   Dark-mode first; uses shared Treasury theme tokens.
+   ========================================================== */
+
+.pda-page{
+  min-height:100vh;
+  -webkit-text-size-adjust:100%;
+  text-size-adjust:100%;
+  overflow-x:hidden;
+}
+.pda-wrap{
+  width:min(1160px,calc(100% - 40px));
+  margin-inline:auto;
+  padding:24px 0 max(44px,env(safe-area-inset-bottom));
+}
+
+/* Top bar: return link left, theme toggle right */
+.pda-header{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:18px;
+  padding:0 0 20px;
+  margin:0 0 22px;
+  border-bottom:1px solid var(--border-subtle);
+}
+.pda-header>div:first-child{min-width:0}
+.pda-header h1{
+  margin:6px 0 5px;
+  font-size:clamp(23px,2.5vw,29px);
+  line-height:1.2;
+  font-weight:760;
+  letter-spacing:-.04em;
+}
+.pda-header>div:first-child>p{margin:0;font-size:12px;line-height:1.5}
+.pda-header .header-tools{
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  gap:9px;
+  flex:0 0 auto;
+}
+.pda-header .header-tools a,
+.pda-header .header-tools button{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:40px;
+  padding:9px 13px;
+  border:1px solid var(--border-strong);
+  border-radius:10px;
+  background:var(--bg-elevated);
+  color:var(--text-primary);
+  font-size:12px;
+  font-weight:650;
+  text-decoration:none;
+}
+.pda-header .header-tools button{width:40px;padding:0;font-size:16px}
+
+/* Login card: centered, compact and calm */
+#loginCard.login-card{
+  width:min(100%,420px);
+  margin:clamp(28px,7vh,64px) auto;
+  padding:28px;
+  border:1px solid var(--border-subtle);
+  border-radius:16px;
+  background:var(--bg-surface);
+  box-shadow:0 18px 48px rgba(0,0,0,.22);
+}
+#loginCard .eyebrow{margin-bottom:8px;font-size:10px;letter-spacing:.13em}
+#loginCard h2{
+  margin:0 0 8px;
+  font-size:21px;
+  line-height:1.3;
+  font-weight:760;
+  letter-spacing:-.025em;
+}
+#loginCard>p.muted:not(.small){
+  margin:0 0 21px;
+  max-width:42ch;
+  font-size:13px;
+  line-height:1.65;
+  color:var(--text-secondary);
+}
+#loginCard .form-grid{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr)!important;
+  gap:15px!important;
+  margin:0 0 15px;
+}
+#loginCard .form-grid label{
+  display:block;
+  min-width:0;
+  font-size:12px;
+  line-height:1.4;
+  font-weight:650;
+  color:var(--text-secondary);
+}
+#loginCard .form-grid input{
+  display:block;
+  width:100%;
+  height:44px;
+  min-height:44px;
+  margin:7px 0 0;
+  padding:0 13px;
+  border:1px solid var(--border-strong);
+  border-radius:10px;
+  background:var(--bg-base);
+  color:var(--text-primary);
+  font:500 13px/1.3 inherit;
+  box-sizing:border-box;
+}
+#loginCard .form-grid input::placeholder{color:var(--text-muted);opacity:1;font-size:12px}
+#loginCard .form-grid input:focus{
+  outline:2px solid color-mix(in srgb,var(--cyan) 55%,transparent);
+  outline-offset:2px;
+  border-color:var(--cyan);
+}
+#loginCard .captcha{
+  display:flex;
+  align-items:center;
+  justify-content:flex-start;
+  width:100%;
+  min-height:65px;
+  margin:10px 0 5px;
+  overflow:visible;
+}
+#loginCard #turnstile-widget{max-width:100%}
+#loginCard #turnstile-widget iframe{max-width:100%}
+#loginCard #turnstile-status{margin:3px 0 8px;font-size:11px;line-height:1.45}
+#loginCard #loginButton{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:100%;
+  min-height:44px;
+  margin:8px 0 11px;
+  padding:10px 16px;
+  border:1px solid var(--btn-primary-bg);
+  border-radius:10px;
+  background:var(--btn-primary-bg);
+  color:var(--btn-primary-text);
+  font-size:13px;
+  line-height:1.3;
+  font-weight:750;
+  cursor:pointer;
+}
+#loginCard #loginButton:disabled{opacity:.65;cursor:wait}
+#loginCard #loginStatus{
+  margin:8px 0 12px;
+  padding:9px 11px;
+  border:1px solid var(--border-subtle);
+  border-radius:9px;
+  background:var(--bg-subtle);
+  font-size:11px;
+  line-height:1.5;
+}
+#loginCard>p.small{
+  margin:12px 0 0;
+  font-size:11px;
+  line-height:1.65;
+  color:var(--text-muted);
+}
+#loginCard>p.small a{font-weight:700;text-underline-offset:3px}
+
+/* Unified profile/session bar */
+#appShell .session-row{
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr) auto auto;
+  align-items:center;
+  gap:10px;
+  margin:0 0 16px;
+  padding:12px 14px;
+  border:1px solid var(--border-subtle);
+  border-radius:13px;
+  background:var(--bg-surface);
+  box-shadow:0 5px 18px rgba(0,0,0,.12);
+}
+#appShell #roleLabel{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:32px;
+  padding:7px 11px;
+  border-radius:8px;
+  font-size:11px;
+  line-height:1.3;
+  font-weight:750;
+}
+#appShell #sessionLabel{
+  min-width:0;
+  font-size:11px;
+  line-height:1.5;
+  overflow-wrap:anywhere;
+}
+#appShell #refreshButton,
+#appShell #logoutButton{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:38px;
+  padding:8px 12px;
+  border:1px solid var(--border-strong);
+  border-radius:9px;
+  background:var(--bg-elevated);
+  color:var(--text-primary);
+  font-size:11px;
+  line-height:1.3;
+  font-weight:700;
+  white-space:nowrap;
+}
+#appShell #logoutButton{background:var(--bg-subtle)}
+
+/* Navigator: wrapped roomy tabs on tablet/desktop */
+#appShell .pda-nav{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:7px;
+  width:100%;
+  min-width:0;
+  margin:0 0 21px;
+  padding:8px;
+  border:1px solid var(--border-subtle);
+  border-radius:12px;
+  background:var(--bg-surface);
+}
+#appShell .pda-nav button{
+  flex:0 0 auto;
+  min-width:0;
+  min-height:40px;
+  padding:9px 14px;
+  border:1px solid transparent;
+  border-radius:9px;
+  background:transparent;
+  color:var(--text-secondary);
+  font-size:11px;
+  line-height:1.3;
+  font-weight:650;
+  white-space:nowrap;
+  transition:background .18s ease,border-color .18s ease,color .18s ease;
+}
+#appShell .pda-nav button:hover{
+  background:var(--bg-hover);
+  color:var(--text-primary);
+}
+#appShell .pda-nav button.active{
+  background:var(--btn-primary-bg)!important;
+  color:var(--btn-primary-text)!important;
+  border-color:var(--btn-primary-bg)!important;
+  box-shadow:0 2px 7px rgba(0,0,0,.16);
+}
+#appShell .pda-nav button:focus-visible,
+#appShell .session-row button:focus-visible{
+  outline:2px solid var(--cyan);
+  outline-offset:2px;
+}
+
+/* Dashboard hierarchy */
+#page-dashboard .section-head{margin:5px 0 15px}
+#page-dashboard .section-head h2{font-size:20px;line-height:1.3;font-weight:760}
+#page-dashboard .section-head p{font-size:12px;line-height:1.55}
+#page-dashboard .stats-grid{
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:12px;
+  margin:0 0 18px;
+}
+#page-dashboard .pda-stat{
+  min-width:0;
+  padding:16px;
+  border:1px solid var(--border-subtle);
+  border-radius:13px;
+  background:var(--bg-surface);
+  box-shadow:0 4px 14px rgba(0,0,0,.09);
+}
+#page-dashboard .pda-stat span{
+  display:block;
+  font-size:10px;
+  line-height:1.45;
+  font-weight:700;
+  color:var(--text-secondary);
+}
+#page-dashboard .pda-stat strong{
+  display:block;
+  margin-top:7px;
+  font-size:clamp(19px,2vw,25px);
+  line-height:1.25;
+  font-weight:780;
+  letter-spacing:-.035em;
+  overflow-wrap:anywhere;
+}
+#page-dashboard>.pda-card{
+  padding:18px;
+  border:1px solid var(--border-subtle);
+  border-radius:14px;
+  background:var(--bg-surface);
+}
+#page-dashboard .card-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:7px 16px;
+  margin:0 0 14px;
+}
+#page-dashboard .card-head h3{margin:0;font-size:15px;font-weight:750}
+#page-dashboard .card-head .small{
+  margin:0;
+  font-size:11px;
+  line-height:1.45;
+  color:var(--text-muted);
+}
+#page-dashboard #recentRequests{display:grid;gap:9px;min-width:0}
+#page-dashboard #recentRequests .request-card{
+  min-width:0;
+  padding:13px 14px;
+  border:1px solid var(--border-subtle);
+  border-radius:11px;
+  background:var(--bg-elevated);
+}
+#page-dashboard #recentRequests .request-card h3{font-size:13px;font-weight:750}
+#page-dashboard #recentRequests .request-card p{font-size:11px;line-height:1.5}
+
+/* Tablet: preserve 4-up summary cards and comfortable tab spacing */
+@media(min-width:641px) and (max-width:1024px){
+  .pda-wrap{width:calc(100% - 36px);max-width:960px;padding-top:22px}
+  #appShell .pda-nav{gap:5px}
+  #appShell .pda-nav button{padding-inline:11px}
+  #page-dashboard .stats-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+  #page-dashboard .pda-stat{padding:13px}
+}
+
+/* Mobile: horizontal touch navigator; no clipped final tab */
+@media(max-width:640px){
+  .pda-wrap{
+    width:calc(100% - 24px);
+    padding:15px 0 max(32px,env(safe-area-inset-bottom));
+  }
+  .pda-header{
+    align-items:center;
+    flex-direction:row;
+    gap:10px;
+    padding-bottom:15px;
+    margin-bottom:16px;
+  }
+  .pda-header h1{font-size:22px}
+  .pda-header>div:first-child>p{font-size:11px}
+  .pda-header .header-tools{gap:6px}
+  .pda-header .header-tools a{min-height:38px;padding:8px 10px;font-size:10px}
+  .pda-header .header-tools button{width:38px;min-height:38px}
+  #loginCard.login-card{
+    width:100%;
+    max-width:420px;
+    margin:22px auto;
+    padding:23px 18px 19px;
+  }
+  #loginCard h2{font-size:21px}
+  #loginCard>p.muted:not(.small){font-size:12px;margin-bottom:17px}
+  #loginCard .form-grid{gap:13px!important}
+  #loginCard .form-grid input{height:44px;min-height:44px}
+  #loginCard .captcha{min-height:62px}
+  #appShell .session-row{
+    grid-template-columns:minmax(0,1fr) auto auto;
+    gap:8px;
+    padding:10px;
+  }
+  #appShell #roleLabel{grid-column:1;grid-row:1;justify-self:start}
+  #appShell #sessionLabel{grid-column:1/-1;grid-row:2;font-size:10px}
+  #appShell #refreshButton{grid-column:2;grid-row:1}
+  #appShell #logoutButton{grid-column:3;grid-row:1}
+  #appShell #refreshButton,#appShell #logoutButton{min-height:36px;padding:7px 9px;font-size:10px}
+  #appShell .pda-nav{
+    display:flex;
+    flex-wrap:nowrap;
+    align-items:center;
+    gap:6px;
+    width:calc(100% + 2px);
+    max-width:none;
+    margin:0 -1px 16px;
+    padding:7px 12px 9px;
+    overflow-x:auto;
+    overflow-y:hidden;
+    overscroll-behavior-x:contain;
+    -webkit-overflow-scrolling:touch;
+    scroll-snap-type:x proximity;
+    scrollbar-width:none;
+    border-radius:11px;
+  }
+  #appShell .pda-nav::-webkit-scrollbar{display:none}
+  #appShell .pda-nav button{
+    flex:0 0 auto;
+    min-height:42px;
+    padding:10px 13px;
+    font-size:11px;
+    scroll-snap-align:start;
+  }
+  #page-dashboard .section-head{margin:4px 0 13px}
+  #page-dashboard .section-head h2{font-size:18px}
+  #page-dashboard .stats-grid{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:9px;
+    margin-bottom:13px;
+  }
+  #page-dashboard .pda-stat{padding:13px;border-radius:11px}
+  #page-dashboard .pda-stat span{font-size:9px}
+  #page-dashboard .pda-stat strong{font-size:clamp(17px,5vw,21px);margin-top:6px}
+  #page-dashboard>.pda-card{padding:14px;border-radius:12px}
+  #page-dashboard .card-head{
+    align-items:flex-start;
+    justify-content:space-between;
+    flex-direction:row;
+    flex-wrap:wrap;
+    gap:5px 10px;
+    margin-bottom:11px;
+  }
+  #page-dashboard .card-head h3{font-size:14px}
+  #page-dashboard .card-head .small{font-size:10px}
+  #page-dashboard #recentRequests .request-card{padding:12px}
+}
+
+/* Very narrow phones */
+@media(max-width:360px){
+  .pda-wrap{width:calc(100% - 18px)}
+  .pda-header h1{font-size:20px}
+  .pda-header .header-tools a{padding-inline:8px;font-size:9px}
+  #appShell .session-row{gap:6px;padding:8px}
+  #appShell #refreshButton,#appShell #logoutButton{padding-inline:7px;font-size:9px}
+  #page-dashboard .stats-grid{gap:7px}
+  #page-dashboard .pda-stat{padding:10px}
+  #page-dashboard .pda-stat strong{font-size:16px}
+}
+
+/* Respect reduced-motion preference */
+@media(prefers-reduced-motion:reduce){
+  #appShell .pda-nav button{transition:none}
+}
