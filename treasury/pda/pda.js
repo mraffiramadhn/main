@@ -386,8 +386,31 @@ const pdaNavigator=$('.pda-nav');
   event.preventDefault();showPage(button.dataset.page);
  });
 $('disbursementDate').min=today();
-$('themeToggle').onclick=()=>{const root=document.documentElement;const next=root.dataset.theme==='dark'?'light':'dark';root.dataset.theme=next;try{localStorage.setItem('ramaspace-theme',next)}catch(e){}$('themeToggle').textContent=next==='dark'?'☀':'☾'};
-try{const saved=localStorage.getItem('ramaspace-theme');if(saved==='light')document.documentElement.dataset.theme='light';$('themeToggle').textContent=document.documentElement.dataset.theme==='dark'?'☀':'☾'}catch(e){}
+const themeButton=$('themeToggle');
+const applyPdaTheme=(theme)=>{
+ const root=document.documentElement;
+ const next=theme==='dark'?'dark':'light';
+ root.setAttribute('data-theme',next);
+ if(themeButton){
+  themeButton.textContent=next==='dark'?'☀':'☾';
+  themeButton.setAttribute('aria-label',next==='dark'?'Aktifkan Light Mode':'Aktifkan Dark Mode');
+  themeButton.setAttribute('aria-pressed',next==='dark'?'true':'false');
+ }
+ const themeMeta=document.querySelector('meta[name="theme-color"]');
+ if(themeMeta)themeMeta.setAttribute('content',next==='dark'?'#303841':'#EFE8DD');
+ try{localStorage.setItem('ramaspace-theme',next)}catch(_){}
+};
+try{
+ const saved=localStorage.getItem('ramaspace-theme');
+ applyPdaTheme(saved==='light'?'light':'dark');
+}catch(_){applyPdaTheme(document.documentElement.dataset.theme||'dark')}
+if(themeButton){
+ themeButton.addEventListener('click',event=>{
+  event.preventDefault();
+  const next=document.documentElement.dataset.theme==='dark'?'light':'dark';
+  applyPdaTheme(next);
+ });
+}
 initItems();
 status('loginStatus','SDK autentikasi siap. Menyiapkan verifikasi Cloudflare…');
 try{
