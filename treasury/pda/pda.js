@@ -253,7 +253,7 @@ async function openDetail(id,mode){
   actions.innerHTML='<button class="primary" id="approveTreasurer">Setujui ke Ketua</button><button id="reviseTreasurer">Kirim revisi ke pemohon</button><button class="danger" id="rejectTreasurer">Tolak pengajuan</button>';
   const edit=$('revisionItems');rows.forEach(x=>addItemRow('revisionItems',x));
   $('addRevisionItem').onclick=()=>addItemRow('revisionItems');
-  $('approveTreasurer').onclick=()=>treasurerAction(req.id,'approve');
+  $('approveTreasurer').addEventListener('click',event=>{event.preventDefault();treasurerAction(req.id,'approve')});
   $('reviseTreasurer').onclick=()=>treasurerAction(req.id,'revise');
   $('rejectTreasurer').onclick=()=>treasurerAction(req.id,'reject');
  }else if(req.applicant_id===currentUser.id&&req.status==='applicant_revision_review'){
@@ -276,6 +276,7 @@ async function openDetail(id,mode){
 }
 async function treasurerAction(id,action){
  const button=$(action==='approve'?'approveTreasurer':action==='revise'?'reviseTreasurer':'rejectTreasurer');
+ if(button?.disabled)return;
  const originalLabel=button?.textContent||'Proses';
  let notes='';
  if(action==='reject'||action==='revise'){
@@ -286,21 +287,24 @@ async function treasurerAction(id,action){
  const payload={p_request_id:id,p_action:action,p_notes:notes,p_items:null};
  if(action==='revise'){
   const rows=readItems('revisionItems');
-  if(!rows.length){alert('Isi minimal satu rincian revisi.');return}
+  if(!rows.length){status('globalStatus','Isi minimal satu rincian revisi terlebih dahulu.');return}
   payload.p_items=rows;
-  if(sumItems(rows)<=0){alert('Total revisi harus lebih dari nol.');return}
+  if(sumItems(rows)<=0){status('globalStatus','Total revisi harus lebih dari nol.');return}
  }
  if(button){button.disabled=true;button.textContent='Memproses…'}
+ status('globalStatus','Mengirim keputusan Bendahara ke server…');
  try{
   const {data,error}=await sb.rpc('budget_treasurer_action',payload);
   if(error)throw error;
-  if(!data?.ok)throw new Error('Server tidak mengonfirmasi tindakan Bendahara.');
-  status('globalStatus',action==='approve'?'Pengajuan berhasil diteruskan ke Ketua Kelas.':action==='revise'?'Revisi berhasil dikirim ke pemohon.':'Pengajuan berhasil ditolak.');
+  if(!data?.ok)throw new Error(data?.message||'Server tidak mengonfirmasi tindakan Bendahara.');
+  status('globalStatus',action==='approve'?'Berhasil: pengajuan diteruskan ke Ketua Kelas.':action==='revise'?'Berhasil: revisi dikirim ke pemohon.':'Berhasil: pengajuan ditolak.');
   await loadData();openDetail(id,'treasurer');
-  alert(action==='approve'?'Pengajuan berhasil disetujui Bendahara dan diteruskan ke Ketua Kelas.':action==='revise'?'Revisi berhasil dikirim ke pemohon.':'Pengajuan berhasil ditolak.');
  }catch(e){
-  alert('Aksi Bendahara gagal: '+(e?.message||String(e)));
-  if(button){button.disabled=false;button.textContent=originalLabel}
+  const message=e?.message||e?.details||e?.hint||String(e);
+  status('globalStatus','Gagal memproses persetujuan Bendahara: '+message);
+  alert('Persetujuan Bendahara gagal.\n\n'+message);
+ }finally{
+  if(button&&document.body.contains(button)){button.disabled=false;button.textContent=originalLabel}
  }
 }
 async function applicantRespond(id,accept){
