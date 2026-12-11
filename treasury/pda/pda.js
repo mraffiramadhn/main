@@ -573,18 +573,26 @@ const originalRenderAll=renderAll;
 renderAll=function(){originalRenderAll();renderArchive()};
 function updatePaymentFields(){
  const bank=$('disbursementMethod').value==='bank';
- const panel=$('paymentDetails');panel.hidden=!bank;if(!bank)return;
+ const panel=$('paymentDetails');
+ panel.hidden=!bank;
+ // Kolom rekening wajib hanya untuk metode transfer. Field yang tersembunyi
+ // tetap ikut validasi HTML jika atribut required tidak dilepas.
+ $('accountProviderType').required=bank;
+ $('accountProvider').required=bank;
+ $('accountNumber').required=bank;
+ $('accountHolder').required=bank;
+ if(!bank){
+  $('accountProviderOther').required=false;
+  $('accountProviderOtherWrap').hidden=true;
+  return;
+ }
  const type=$('accountProviderType').value,provider=$('accountProvider').value;
  const options=type==='bank'?[['BCA','BCA'],['BNI','BNI'],['BRI','BRI'],['Bank Mandiri','Bank Mandiri'],['other','Bank Lainnya']]:[['DANA','DANA'],['GoPay','GoPay'],['ShopeePay','ShopeePay'],['OVO','OVO'],['other','Lainnya']];
  $('accountProviderLabel').textContent=type==='bank'?'Nama Bank':'Nama E-Wallet';
  $('accountProvider').innerHTML='<option value="">Pilih '+(type==='bank'?'bank':'e-wallet')+'</option>'+options.map(([v,l])=>'<option value="'+v+'">'+l+'</option>').join('');
  if(options.some(x=>x[0]===provider))$('accountProvider').value=provider;
  const isOther=$('accountProvider').value==='other';
- $('accountProviderType').required=bank;
- $('accountProvider').required=bank;
- $('accountNumber').required=bank;
- $('accountHolder').required=bank;
- $('accountProviderOther').required=bank&&isOther;
+ $('accountProviderOther').required=isOther;
  $('accountProviderOtherWrap').hidden=!isOther;
  $('accountProviderOtherLabel').textContent=type==='bank'?'Ketik Nama Bank':'Ketik Nama E-Wallet';
 }
