@@ -35,7 +35,21 @@ function status(id,msg){$(id).textContent=msg}
 async function loadLogs(){
  status('logStatus','Memuat log…');
  const [audit,stateResult]=await Promise.all([
-  sb.from('treasury_audit_log').select('id,actor_email,actor_role,action,details,created_at').order('created_at',{ascending:false}).limit(250),
+  (async()=>{
+   // Read the complete audit history in stable pages; a fixed 250-row limit
+   // hides older actor_email snapshots and breaks legacy transaction attribution.
+   const all=[];const pageSize=1000;
+   for(let from=0;;from+=pageSize){
+    const {data,error}=await sb.from('treasury_audit_log')
+     .select('id,actor_email,actor_role,action,details,created_at')
+     .order('created_at',{ascending:false}).order('id',{ascending:false})
+     .range(from,from+pageSize-1);
+    if(error)return {data:null,error};
+    all.push(...(data||[]));
+    if(!data||data.length<pageSize)break;
+   }
+   return {data:all,error:null};
+  })(),
   sb.from('treasury_state').select('payload').eq('id',true).maybeSingle()
  ]);
  if(audit.error){status('logStatus','Tidak dapat membaca log: '+audit.error.message);return}
