@@ -119,7 +119,25 @@ async function loadLogs(){
  }));
  status('logStatus',allTxs.length+' transaksi · '+inputRows.length+' baris input kas · '+activityRows.length+' log administratif');
 }
-async function showIfAllowed(){if(!currentUser)return;const {data,error}=await sb.from('treasury_roles').select('role').eq('user_id',currentUser.id).maybeSingle();if(error||!data||!['admin','superadmin'].includes(data.role)){status('loginStatus','Akun ini tidak memiliki izin melihat log.');await sb.auth.signOut();currentUser=null;return} $('loginPanel').classList.add('hidden');$('logPanel').classList.remove('hidden');$('logout').classList.remove('hidden');await loadLogs()}
+async function showIfAllowed(){
+ if(!currentUser)return;
+ const {data,error}=await sb.from('treasury_roles').select('role').eq('user_id',currentUser.id).maybeSingle();
+ if(error||!data||!['admin','superadmin'].includes(data.role)){
+  status('loginStatus','Akun ini tidak memiliki izin melihat log.');
+  await sb.auth.signOut();currentUser=null;return;
+ }
+ // The treasury_state SELECT policy requires a registered 12-hour Treasury session.
+ // Audit has its own login screen, so register this same Supabase auth session before reading state.
+ const {data:sessionRegistered,error:sessionError}=await sb.rpc('treasury_register_session');
+ if(sessionError||sessionRegistered!==true){
+  status('loginStatus','Sesi Treasury gagal diverifikasi: '+(sessionError?.message||'pendaftaran sesi ditolak.'));
+  return;
+ }
+ $('loginPanel').classList.add('hidden');
+ $('logPanel').classList.remove('hidden');
+ $('logout').classList.remove('hidden');
+ await loadLogs();
+}
 $('login').onclick=async()=>{try{const captchaToken=await window.ramaTurnstile.getToken();const {data,error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value,options:{captchaToken}});window.ramaTurnstile.reset();if(error){status('loginStatus','Login gagal: '+error.message);return}currentUser=data.user;await showIfAllowed()}catch(e){status('loginStatus',e.message||'Verifikasi gagal.');window.ramaTurnstile.reset()}};
 $('refresh').onclick=loadLogs;$('logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
 sb.auth.getSession().then(async({data})=>{if(data.session){currentUser=data.session.user;await showIfAllowed()}});
