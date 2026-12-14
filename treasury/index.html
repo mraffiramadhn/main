@@ -1735,7 +1735,7 @@ $('exportPdf').onclick=async()=>{
  const transactions=(exportState.transactions||[]).slice().sort(compareTransactionsNewestFirst);
  if(!window.jspdf?.jsPDF){alert('Fitur PDF belum termuat. Periksa koneksi internet lalu muat ulang halaman.');return}
  if(!transactions.length){alert('Belum ada mutasi kas untuk diekspor.');return}
- const includeCreatorEmail=window.confirm('PILIH FORMAT EKSPOR MUTASI KAS\\n\\nOK = Sertakan email creator transaksi\\nBatal = Ekspor tanpa email creator');
+ const includeCreatorEmail=window.confirm('PILIH FORMAT EKSPOR MUTASI KAS\n\nOK = Sertakan email creator transaksi\nBatal = Ekspor tanpa email creator');
  const creatorEmailByTx=new Map();
  if(includeCreatorEmail){
   try{
@@ -1758,10 +1758,10 @@ $('exportPdf').onclick=async()=>{
     }
     if(!data||data.length<pageSize)break;
    }
-  }catch(e){alert('Email creator tidak dapat dimuat. Ekspor dibatalkan agar laporan tidak menampilkan email yang keliru.\\n'+(e.message||e));return}
+  }catch(e){alert('Email creator tidak dapat dimuat. Ekspor dibatalkan agar laporan tidak menampilkan email yang keliru.\n'+(e.message||e));return}
  }
  const {jsPDF}=window.jspdf;
- const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+ const doc=new jsPDF({orientation:'landscape',unit:'mm',format:'a4'});
  const money=value=>new Intl.NumberFormat('id-ID',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(value)||0);
  const dateLabel=value=>{
   if(!value)return '—';
