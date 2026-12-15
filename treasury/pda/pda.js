@@ -284,7 +284,7 @@ async function openDetail(id,mode){
  detailCell('Tanggal pengajuan',timeLabel(req.created_at))+
  detailCell('Revisi aktif','REV-'+String(req.current_revision).padStart(2,'0'))+
  '</div>'+'<h3>Rincian penggunaan</h3>'+itemTable(rows)+
- (isTreasurer&&['approved','partially_disbursed'].includes(req.status)?'<h3>Rincian pembelian untuk realisasi</h3><p class="muted small">Rincian ini terpisah dari pengajuan yang telah disetujui. Perubahan hanya bisa dilakukan sebelum kode pencairan pertama diterbitkan.</p><div id="realizationItemsEditor" class="item-editor"></div><div class="total-row"><span>Total realisasi</span><strong id="realizationTotal">'+money(sumItems(realizationItems.filter(x=>x.request_id===req.id).length?realizationItems.filter(x=>x.request_id===req.id):rows))+'</strong></div><button id="addRealizationItem" type="button">＋ Tambah rincian realisasi</button>':'')+'<h3>Persetujuan</h3>';
+ (isTreasurer&&['approved','partially_disbursed'].includes(req.status)?'<h3>Rincian pembelian untuk realisasi</h3><p class="muted small">Rincian ini terpisah dari pengajuan yang telah disetujui. Perubahan hanya bisa dilakukan sebelum kode pencairan pertama diterbitkan.</p><div id="realizationItemsEditor" class="item-editor"></div><div class="total-row"><span>Total realisasi</span><strong id="realizationTotal">'+money(sumItems(realizationItems.filter(x=>x.request_id===req.id)))+'</strong></div><button id="addRealizationItem" type="button">＋ Tambah rincian realisasi</button>':'')+'<h3>Persetujuan</h3>';
  html+=reqApprovals.length?'<div class="audit-list">'+reqApprovals.map(a=>'<div class="audit-item"><strong>'+esc(a.approval_stage==='treasurer'?'Bendahara 1':'Ketua Kelas')+' · '+esc(a.decision==='approved'?'Disetujui':'Ditolak')+'</strong><br>'+esc(a.approval_number)+(a.esignature_code?'<br><strong>E-Signature Code: '+esc(a.esignature_code)+'</strong>':'')+'<br>'+timeLabel(a.decided_at)+'<br>'+esc(a.notes||'—')+'</div>').join('')+'</div>':empty('Belum ada keputusan persetujuan.');
  html+='<h3>Realisasi pencairan</h3>';
  const reqDis=disbursements.filter(d=>d.request_id===req.id);
@@ -412,7 +412,7 @@ async function disburse(id){
  const editor=$('realizationItemsEditor');
  const editorRows=editor?readItems('realizationItemsEditor'):[];
  const savedRows=realizationItems.filter(x=>x.request_id===req.id).sort((a,b)=>a.line_no-b.line_no);
- const baselineRows=savedRows.length?savedRows:currentItems(req);
+ const baselineRows=savedRows;
  const normalizeRows=list=>list.map(x=>({description:String(x.description||'').trim(),quantity:Number(x.quantity||0),unit:String(x.unit||'').trim(),unit_price:Number(x.unit_price||0)}));
  const editorChanged=!!editor&&JSON.stringify(normalizeRows(editorRows))!==JSON.stringify(normalizeRows(baselineRows));
  if(editorChanged){
@@ -536,14 +536,16 @@ async function createRequest(e){
 function downloadPdf(req){
  const decisions=finalApprovalDecisionsFor(req);
  if(!finalPdfReady(req)||!decisions){status('globalStatus','PDF tersedia setelah persetujuan lengkap dan kode realisasi diterbitkan.');return}
+ const pdfRealizationRows=realizationItems.filter(x=>x.request_id===req.id).sort((a,b)=>a.line_no-b.line_no);
+ if(!pdfRealizationRows.length){status('globalStatus','PDF realisasi ditahan: rincian realisasi tersimpan belum tersedia. Rincian pengajuan tidak akan digunakan sebagai pengganti.');return}
  const {jsPDF}=window.jspdf||{};
  if(!jsPDF){status('globalStatus','Generator PDF belum siap. Muat ulang halaman.');return}
  const doc=new jsPDF({unit:'mm',format:'a4'});
  if(typeof doc.autoTable!=='function'){status('globalStatus','Komponen tabel PDF belum siap. Muat ulang halaman.');return}
  const allRows=items.filter(x=>x.request_id===req.id);
  const applicationRows=allRows.filter(x=>Number(x.revision_number)===Number(decisions.treasurer.revision_number)).sort((a,b)=>a.line_no-b.line_no);
- const savedRealizationRows=realizationItems.filter(x=>x.request_id===req.id).sort((a,b)=>a.line_no-b.line_no);
- const realizationRows=savedRealizationRows.length?savedRealizationRows:currentItems(req);
+ const savedRealizationRows=pdfRealizationRows;
+ const realizationRows=savedRealizationRows;
  const issued=disbursements.filter(d=>d.request_id===req.id&&d.status!=='cancelled').sort((a,b)=>String(a.disbursement_date).localeCompare(String(b.disbursement_date)));
  const issuedTotal=issued.reduce((n,d)=>n+Number(d.amount||0),0);
  const requested=Number(req.requested_amount||0),finalAmount=Number(req.final_amount||0);
