@@ -189,7 +189,7 @@ function reservedFor(req){return disbursements.filter(x=>x.request_id===req.id&&
 function finalPdfReady(req){
  const decisions=finalApprovalDecisionsFor(req);
  if(!decisions||decisions.treasurer.decision!=='approved'||decisions.chairman?.decision!=='approved')return false;
- return disbursements.some(d=>d.request_id===req.id&&d.status!=='cancelled'&&Number(d.amount||0)>0);
+ return disbursements.some(d=>d.request_id===req.id&&d.status==='linked'&&Number(d.amount||0)>0);
 }
 function card(req,mode){
  const current=Number(req.final_amount||req.requested_amount||0);
@@ -583,7 +583,7 @@ function downloadPdf(req){
  doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text('RINCIAN PENGAJUAN ANGGARAN',14,y);y+=3;
  doc.autoTable({startY:y,head:[['No.','Uraian kebutuhan','Volume','Satuan','Harga satuan','Subtotal']],body:applicationRows.map((x,i)=>[i+1,x.description,x.quantity,x.unit,money(x.unit_price),money(x.subtotal)]),theme:'grid',styles:{fontSize:7,cellPadding:2,overflow:'linebreak',valign:'middle'},headStyles,columnStyles:{0:{cellWidth:10,halign:'center'},1:{cellWidth:66},2:{cellWidth:18,halign:'right'},3:{cellWidth:18},4:{cellWidth:34,halign:'right'},5:{cellWidth:34,halign:'right'}}});
  y=doc.lastAutoTable.finalY+4;
- doc.autoTable({startY:y,body:[['TOTAL PENGAJUAN',money(requested)],['ANGGARAN FINAL DISETUJUI',money(finalAmount)]],theme:'grid',styles:{...baseStyles,fontStyle:'bold'},columnStyles:{0:{cellWidth:90},1:{cellWidth:92,halign:'right'}}});
+ doc.autoTable({startY:y,body:[['TOTAL PENGAJUAN',money(requested)],['ANGGARAN FINAL DISETUJUI',money(approvedFinal)]],theme:'grid',styles:{...baseStyles,fontStyle:'bold'},columnStyles:{0:{cellWidth:90},1:{cellWidth:92,halign:'right'}}});
  // DOKUMEN 2 — REALISASI ANGGARAN
  doc.addPage();
  addTitle('DOKUMEN REALISASI ANGGARAN','DOKUMEN 2 DARI 2 · DITERBITKAN OLEH BENDAHARA 1');
