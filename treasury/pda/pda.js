@@ -74,7 +74,7 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const money=v=>'Rp'+Number(v||0).toLocaleString('id-ID');
 const dateLabel=v=>v?new Date(v+'T00:00:00').toLocaleDateString('id-ID',{day:'2-digit',month:'short',year:'numeric'}):'—';
 const timeLabel=v=>v?new Date(v).toLocaleString('id-ID'):'—';
-const statusLabels={draft:'Draft',submitted:'Menunggu Bendahara',treasurer_review:'Diperiksa Bendahara',applicant_revision_review:'Menunggu respons pemohon',chairman_review:'Menunggu Ketua',approved:'Disetujui · menunggu pencairan',rejected:'Ditolak',revision_rejected:'Revisi ditolak pemohon',cancelled:'Dibatalkan',partially_disbursed:'Dicairkan sebagian',disbursed:'Sudah dicairkan'};
+const statusLabels={draft:'Draft',submitted:'Menunggu Bendahara',treasurer_review:'Diperiksa Bendahara',applicant_revision_review:'Menunggu respons pemohon',chairman_review:'Menunggu Ketua',approved:'Disetujui · menunggu realisasi',rejected:'Ditolak',revision_rejected:'Revisi ditolak pemohon',cancelled:'Dibatalkan',partially_disbursed:'Sebagian direalisasikan',disbursed:'Sudah direalisasikan'};
 const statusClass=s=>['approved','disbursed'].includes(s)?'good':['rejected','revision_rejected','cancelled'].includes(s)?'bad':'wait';
 let currentUser=null,treasuryRole=null,budgetRole=null,isTreasurer=false,isChairman=false,isSuperadmin=false;
 let requests=[],items=[],approvals=[],disbursements=[],documents=[],auditRows=[],activeRequest=null,guardTimer=null,guardBusy=false;
@@ -191,7 +191,7 @@ function finalPdfReady(req){
  if(decisions.chairman.decision==='rejected')return req.status==='rejected';
  return decisions.treasurer.decision==='approved'&&decisions.chairman.decision==='approved'&&['approved','partially_disbursed','disbursed'].includes(req.status);
 }
-function paidFor(req){return disbursements.filter(x=>x.request_id===req.id).reduce((n,x)=>n+Number(x.amount||0),0)}
+function paidFor(req){return disbursements.filter(x=>x.request_id===req.id&&x.status!=='cancelled').reduce((n,x)=>n+Number(x.amount||0),0)}
 function card(req,mode){
  const current=Number(req.final_amount||req.requested_amount||0);
  return '<article class="request-card"><div><h3>'+esc(req.project_name)+'</h3><p>'+esc(req.document_number)+'</p><p>PJ: '+esc(req.person_in_charge)+' · '+money(current)+'</p><div class="request-meta"><span class="status-tag '+statusClass(req.status)+'">'+esc(statusLabels[req.status]||req.status)+'</span><span class="status-tag">REV-'+String(req.current_revision).padStart(2,'0')+'</span><span class="status-tag">'+dateLabel(req.disbursement_date)+'</span></div></div><button type="button" data-open="'+req.id+'">Detail</button></article>';
@@ -206,7 +206,7 @@ function renderAll(){
  const visible=requests;
  const total=visible.length,waiting=visible.filter(r=>['submitted','treasurer_review','applicant_revision_review','chairman_review'].includes(r.status)).length;
  const approved=visible.filter(r=>['approved','partially_disbursed','disbursed'].includes(r.status)).length;
- const realized=disbursements.reduce((n,d)=>n+Number(d.amount||0),0);
+ const realized=disbursements.filter(d=>d.status==='linked').reduce((n,d)=>n+Number(d.amount||0),0);
  $('stats').innerHTML=[
   ['Total pengajuan',total],['Menunggu proses',waiting],['Disetujui',approved],['Realisasi pencairan',money(realized)]
  ].map(([a,b])=>'<div class="pda-stat"><span>'+a+'</span><strong>'+b+'</strong></div>').join('');
@@ -288,7 +288,7 @@ async function openDetail(id,mode){
  html+=reqApprovals.length?'<div class="audit-list">'+reqApprovals.map(a=>'<div class="audit-item"><strong>'+esc(a.approval_stage==='treasurer'?'Bendahara 1':'Ketua Kelas')+' · '+esc(a.decision==='approved'?'Disetujui':'Ditolak')+'</strong><br>'+esc(a.approval_number)+(a.esignature_code?'<br><strong>E-Signature Code: '+esc(a.esignature_code)+'</strong>':'')+'<br>'+timeLabel(a.decided_at)+'<br>'+esc(a.notes||'—')+'</div>').join('')+'</div>':empty('Belum ada keputusan persetujuan.');
  html+='<h3>Realisasi pencairan</h3>';
  const reqDis=disbursements.filter(d=>d.request_id===req.id);
- html+=reqDis.length?'<div class="audit-list">'+reqDis.map(d=>'<div class="audit-item">'+money(d.amount)+' · '+esc(d.treasury_transaction_id)+' · '+dateLabel(d.disbursement_date)+'</div>').join('')+'</div>':empty('Belum ada pencairan.');
+ html+=reqDis.length?'<div class="audit-list">'+reqDis.map(d=>'<div class="audit-item"><strong>'+money(d.amount)+'</strong> · '+dateLabel(d.disbursement_date)+'<br><span class="status-tag '+(d.status==='linked'?'good':'wait')+'">'+(d.status==='linked'?'Sudah masuk Treasury':'Menunggu input manual Treasury')+'</span><br><strong>Kode: '+esc(d.document_code||'—')+'</strong>'+(d.status==='linked'?'<br>ID transaksi: '+esc(d.treasury_transaction_id||'—'):'')+'<br><button type="button" data-copy-disbursement="'+esc(d.document_code||'')+'">Salin kode dokumen</button></div>').join('')+'</div>':empty('Belum ada kode pencairan.');
  const reqDocs=documents.filter(d=>d.request_id===req.id);
  html+='<h3>Dokumen terarsip</h3>';
  html+=reqDocs.length?'<div class="audit-list">'+reqDocs.map(d=>'<div class="audit-item"><strong>'+esc(d.document_type==='signed_pdf'?'PDF bertanda tangan':d.document_type==='generated_pdf'?'PDF pengajuan':'Dokumen pendukung')+'</strong><br>'+esc(d.file_name)+' · REV-'+String(d.revision_number).padStart(2,'0')+'<br><button type="button" data-doc-open="'+d.id+'">Buka dokumen</button></div>').join('')+'</div>':empty('Belum ada PDF yang diunggah.');
@@ -313,7 +313,7 @@ async function openDetail(id,mode){
   $('approveChairman').onclick=()=>chairmanAction(req.id,'approve');$('rejectChairman').onclick=()=>chairmanAction(req.id,'reject');
  }else if(isTreasurer&&['approved','partially_disbursed'].includes(req.status)){
   const remaining=Number(req.final_amount)-reqPaid;
-  actions.innerHTML='<div class="disburse-form"><label>Nominal dicairkan<input id="disburseAmount" type="number" min="1" max="'+remaining+'" value="'+remaining+'"></label><label>Tanggal pencairan<input id="disburseDate" type="date" value="'+today()+'"></label><label>Metode<select id="disburseMethod"><option value="cash" '+(req.disbursement_method==='cash'?'selected':'')+'>Tunai</option><option value="bank" '+(req.disbursement_method==='bank'?'selected':'')+'>Rekening</option></select></label><button class="primary" id="confirmDisbursement">Konfirmasi pencairan</button></div>';
+  actions.innerHTML=remaining>0?'<div class="disburse-form"><label>Nominal realisasi anggaran<input id="disburseAmount" type="number" min="1" max="'+remaining+'" value="'+remaining+'"></label><label>Tanggal realisasi<input id="disburseDate" type="date" value="'+today()+'"></label><label>Metode<select id="disburseMethod"><option value="cash" '+(req.disbursement_method==='cash'?'selected':'')+'>Tunai</option><option value="bank" '+(req.disbursement_method==='bank'?'selected':'')+'>Rekening</option></select></label><button class="primary" id="confirmDisbursement">Terbitkan kode pencairan</button><p class="muted small">Kode permanen akan diterbitkan. Saldo Treasury tidak berubah sampai kode dimasukkan pada transaksi manual.</p></div>':'<p class="muted small">Seluruh pagu sudah dialokasikan ke kode pencairan. Masukkan kode yang masih pending pada transaksi pengeluaran Treasury untuk menyelesaikan realisasi.</p>';
   $('confirmDisbursement').dataset.requestId=req.id;
  }
  if(finalPdfReady(req)){
@@ -321,6 +321,7 @@ async function openDetail(id,mode){
   $('downloadPdf').addEventListener('click',()=>downloadPdf(req));
  }
  $('detailContent').querySelectorAll('[data-doc-open]').forEach(b=>b.onclick=()=>{const d=documents.find(x=>x.id===b.dataset.docOpen);if(d)openDocument(d)});
+ $('detailContent').querySelectorAll('[data-copy-disbursement]').forEach(b=>b.onclick=async()=>{const code=b.dataset.copyDisbursement||'';if(!code)return;try{await navigator.clipboard.writeText(code);b.textContent='Kode berhasil disalin';status('globalStatus','Kode dokumen '+code+' berhasil disalin.')}catch(e){status('globalStatus','Clipboard tidak tersedia. Salin kode secara manual: '+code);}});
  $('detailPanel').hidden=false;$('detailPanel').scrollIntoView({behavior:'smooth',block:'start'});
 }
 async function treasurerAction(id,action){
@@ -395,33 +396,32 @@ async function disburse(id){
  const method=$('disburseMethod')?.value||'';
  const already=paidFor(req);
  const remaining=Number(req.final_amount||0)-already;
- if(!Number.isSafeInteger(amount)||amount<=0){status('globalStatus','Masukkan nominal pencairan berupa angka rupiah bulat yang valid.');return}
- if(amount>remaining){status('globalStatus','Nominal melebihi sisa anggaran yang disetujui: '+money(remaining)+'.');return}
- if(!date){status('globalStatus','Pilih tanggal pencairan terlebih dahulu.');return}
- if(method!==req.disbursement_method){status('globalStatus','Metode pencairan harus sama dengan metode pada pengajuan.');return}
- if(!confirm('Catat pencairan '+money(amount)+' ke Treasury? Tindakan ini akan menambah transaksi pengeluaran CR pada database Treasury.'))return;
+ if(!Number.isSafeInteger(amount)||amount<=0){status('globalStatus','Masukkan nominal realisasi berupa angka rupiah bulat yang valid.');return}
+ if(amount>remaining){status('globalStatus','Nominal realisasi melebihi sisa anggaran yang disetujui: '+money(remaining)+'.');return}
+ if(!date){status('globalStatus','Pilih tanggal realisasi terlebih dahulu.');return}
+ if(method!==req.disbursement_method){status('globalStatus','Metode realisasi harus sama dengan metode pada pengajuan.');return}
+ if(!confirm('Terbitkan kode pencairan permanen sebesar '+money(amount)+'? Saldo Treasury tidak akan berubah sampai kode dimasukkan pada transaksi manual.'))return;
  const originalLabel=btn.textContent;
- btn.disabled=true;btn.textContent='Memproses pencairan…';
- status('globalStatus','Mengirim konfirmasi pencairan ke Treasury. Mohon tunggu…');
+ btn.disabled=true;btn.textContent='Menerbitkan kode…';
+ status('globalStatus','Menerbitkan kode dokumen permanen…');
  const idempotencyKey=btn.dataset.idempotencyKey||crypto.randomUUID();
  btn.dataset.idempotencyKey=idempotencyKey;
  try{
   const {data,error}=await sb.rpc('budget_disburse',{
    p_request_id:id,p_amount:amount,p_disbursement_date:date,
-   p_disbursement_method:method,p_notes:'Pencairan melalui PDA',
+   p_disbursement_method:method,p_notes:'Kode pencairan diterbitkan melalui PDA',
    p_idempotency_key:idempotencyKey
   });
   if(error)throw error;
-  if(!data?.ok)throw new Error(data?.message||'Server tidak mengonfirmasi pencairan.');
-  status('globalStatus',(data.duplicate?'Pencairan ini sudah pernah tercatat. ':'Pencairan berhasil tercatat. ')+'ID transaksi: '+data.transaction_id);
-  alert((data.duplicate?'Pencairan sudah tercatat sebelumnya.':'Pencairan berhasil tercatat di Treasury.')+'\n\nID transaksi: '+data.transaction_id);
+  if(!data?.ok||!data?.document_code)throw new Error(data?.message||'Server tidak mengembalikan kode dokumen.');
+  status('globalStatus',(data.duplicate?'Kode pencairan sebelumnya ditemukan: ':'Kode pencairan permanen berhasil diterbitkan: ')+data.document_code);
   await loadData();
   openDetail(id,'disbursement');
  }catch(e){
   const message=e?.message||e?.details||e?.hint||String(e);
-  status('globalStatus','Pencairan gagal: '+message);
-  console.error('PDA disbursement failed',e);
-  alert('Konfirmasi pencairan gagal.\n\n'+message);
+  status('globalStatus','Penerbitan kode gagal: '+message);
+  console.error('PDA invoice issuance failed',e);
+  alert('Penerbitan kode gagal.\\n\\n'+message);
  }finally{
   if(document.body.contains(btn)){btn.disabled=false;btn.textContent=originalLabel}
  }
