@@ -334,6 +334,9 @@ async function openDetail(id,mode){
  const reqDocs=documents.filter(d=>d.request_id===req.id);
  html+='<h3>Dokumen terarsip</h3>';
  html+=reqDocs.length?'<div class="audit-list">'+reqDocs.map(d=>'<div class="audit-item"><strong>'+esc(d.document_type==='signed_pdf'?'PDF bertanda tangan':d.document_type==='generated_pdf'?'PDF pengajuan':'Dokumen pendukung')+'</strong><br>'+esc(d.file_name)+' · REV-'+String(d.revision_number).padStart(2,'0')+'<br><button type="button" data-doc-open="'+d.id+'">Buka dokumen</button></div>').join('')+'</div>':empty('Belum ada PDF yang diunggah.');
+ if(isTreasurer&&['submitted','treasurer_review'].includes(req.status)){
+  html+='<h3>Editor revisi Bendahara</h3><p class="muted small">Rincian revisi tetap terpisah dan dikirim kembali ke pemohon.</p><div id="revisionItems" class="item-editor"></div><div class="total-row"><span>Total revisi</span><strong id="revisionTotal">'+money(sumItems(rows))+'</strong></div><button id="addRevisionItem" type="button">＋ Tambah rincian</button>';
+ }
  html+='<p class="muted small">Catatan persetujuan terakhir: '+esc(req.workflow_note||'—')+'</p>';
  if(realizationLocked&&!finalPdfReady(req)){
   html+='<p class="muted small">Rincian realisasi telah dikunci. PDF belum dapat diunduh karena jumlah rincian dan nominal final belum cocok.</p>';
@@ -654,7 +657,7 @@ function downloadPdf(req){
  y=doc.lastAutoTable.finalY+9;
  if(y>235){doc.addPage();y=22}
  doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text('PENGESAHAN DIGITAL DOKUMEN PENGAJUAN',105,y,{align:'center'});y+=5;
- doc.autoTable({startY:y,head:[['BENDAHARA 1','KETUA KELAS']],body:[['E-SIGNATURE CODE\\n'+decisions.treasurer.esignature_code+'\nMuhammad Raffi Ramadhan','E-SIGNATURE CODE\\n'+decisions.chairman.esignature_code+'\nKetua Kelas']],theme:'grid',styles:{fontSize:8,cellPadding:5,halign:'center',valign:'middle',minCellHeight:25},headStyles, columnStyles:{0:{cellWidth:91},1:{cellWidth:91}}});
+ doc.autoTable({startY:y,head:[['BENDAHARA 1','KETUA KELAS']],body:[['E-SIGNATURE CODE\n'+decisions.treasurer.esignature_code+'\nMuhammad Raffi Ramadhan','E-SIGNATURE CODE\n'+decisions.chairman.esignature_code+'\nKetua Kelas']],theme:'grid',styles:{fontSize:8,cellPadding:5,halign:'center',valign:'middle',minCellHeight:25},headStyles, columnStyles:{0:{cellWidth:91},1:{cellWidth:91}}});
  // DOKUMEN 2 — REALISASI ANGGARAN
  doc.addPage();
  addTitle('DOKUMEN REALISASI ANGGARAN','DOKUMEN 2 DARI 2 · DITERBITKAN OLEH BENDAHARA 1');
@@ -700,7 +703,7 @@ function renderArchive(){
  if(!requests.length){el.innerHTML=empty('Belum ada dokumen.');return}
  el.innerHTML=requests.map(r=>{
   const docs=documents.filter(d=>d.request_id===r.id);
-  return '<article class="request-card"><div><h3>'+esc(r.project_name)+'</h3><p>'+esc(r.document_number)+'</p><div class="request-meta"><span class="status-tag">'+esc(statusLabels[r.status]||r.status)+'</span><span class="status-tag">'+docs.length+' file arsip</span></div></div><button data-archive-open="'+r.id+'">Buka arsip</button></article>';
+  return '<article class="request-card"><div><h3>'+esc(r.project_name)+'</h3><p>'+esc(r.document_number)+'</p><div class="request-meta"><span class="status-tag">'+esc(requestStatusLabel(r))+'</span><span class="status-tag">'+docs.length+' file arsip</span></div></div><button data-archive-open="'+r.id+'">Buka arsip</button></article>';
  }).join('');
  el.querySelectorAll('[data-archive-open]').forEach(b=>b.onclick=()=>openDetail(b.dataset.archiveOpen,'archive'));
 }
