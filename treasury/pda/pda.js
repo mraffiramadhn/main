@@ -423,8 +423,8 @@ async function disburse(id){
  const overRequest=Math.max(0,projectedTotal-Number(req.requested_amount||0));
  const overFinal=Math.max(0,projectedTotal-Number(req.final_amount||0));
  const realizationTotal=sumItems(baselineRows);
- const detailPreview=baselineRows.map((x,i)=>(i+1)+'. '+x.description+' — '+x.quantity+' '+x.unit+' × '+money(x.unit_price)+' = '+money(x.subtotal??(Number(x.quantity)*Number(x.unit_price)))).join('\\n');
- const confirmation='KONFIRMASI RINCIAN REALISASI\\n\\nApakah seluruh rincian pembelian berikut sudah sesuai dan benar untuk Dokumen Realisasi?\\n\\n'+detailPreview+'\\n\\nTotal rincian: '+money(realizationTotal)+'\\nNominal kode yang akan diterbitkan: '+money(amount)+'\\nDisalurkan oleh: '+cashierName+(overRequest>0?'\\nMelebihi pengajuan awal: '+money(overRequest):'')+(overFinal>0?'\\nOVERBUDGET dari anggaran final: '+money(overFinal):'')+'\\n\\nPilih OK/Ya untuk menerbitkan kode. Pilih Batal/Tidak untuk kembali membenahi rincian. Dokumen Realisasi akan menggunakan rincian di atas.';
+ const detailPreview=baselineRows.map((x,i)=>(i+1)+'. '+x.description+' — '+x.quantity+' '+x.unit+' × '+money(x.unit_price)+' = '+money(x.subtotal??(Number(x.quantity)*Number(x.unit_price)))).join('\n');
+ const confirmation='KONFIRMASI RINCIAN REALISASI\n\nApakah seluruh rincian pembelian berikut sudah sesuai dan benar untuk Dokumen Realisasi?\n\n'+detailPreview+'\n\nTotal rincian: '+money(realizationTotal)+'\nNominal kode yang akan diterbitkan: '+money(amount)+'\nDisalurkan oleh: '+cashierName+(overRequest>0?'\nMelebihi pengajuan awal: '+money(overRequest):'')+(overFinal>0?'\nOVERBUDGET dari anggaran final: '+money(overFinal):'')+'\n\nPilih OK/Ya untuk menerbitkan kode. Pilih Batal/Tidak untuk kembali membenahi rincian. Dokumen Realisasi akan menggunakan rincian di atas.';
  if(!confirm(confirmation)){
   status('globalStatus','Penerbitan dibatalkan. Silakan periksa dan benahi rincian pembelian realisasi, lalu simpan sebelum menerbitkan kode.');
   editor?.scrollIntoView({behavior:'smooth',block:'center'});
