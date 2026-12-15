@@ -32,6 +32,13 @@ document.addEventListener('submit',event=>{
  });
 },true);
 document.addEventListener('click',event=>{
+ const back=event.target?.closest?.('#backToRealizationDetail');
+ if(!back)return;
+ event.preventDefault();
+ const id=activeRequest?.id||requests.find(r=>r.document_number===$('realizationPageNumber')?.textContent?.split(' · ')[0])?.id;
+ if(id){showPage('disbursement');openDetail(id,'disbursement');}
+},true);
+document.addEventListener('click',event=>{
  const button=event.target?.closest?.('#confirmDisbursement');
  if(!button)return;
  event.preventDefault();
@@ -275,7 +282,7 @@ function showPage(name){
  const nav=document.querySelector('.pda-nav');
  const target=$('page-'+name);
  const trigger=nav?.querySelector('button[data-page="'+CSS.escape(name)+'"]');
- if(!target||!trigger||trigger.hidden)return false;
+ if(!target||!trigger||(trigger.hidden&&name!=='realization'))return false;
  document.querySelectorAll('#appShell .page').forEach(section=>{
   section.classList.remove('active');section.hidden=true;section.setAttribute('aria-hidden','true');
  });
