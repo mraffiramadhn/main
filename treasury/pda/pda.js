@@ -188,7 +188,7 @@ function reservedFor(req){return disbursements.filter(x=>x.request_id===req.id&&
 function finalPdfReady(req){
  const decisions=finalApprovalDecisionsFor(req);
  if(!decisions||decisions.treasurer.decision!=='approved'||decisions.chairman?.decision!=='approved')return false;
- return ['partially_disbursed','disbursed'].includes(req.status)&&paidFor(req)>0;
+ return disbursements.some(d=>d.request_id===req.id&&d.status!=='cancelled'&&Number(d.amount||0)>0);
 }
 function card(req,mode){
  const current=Number(req.final_amount||req.requested_amount||0);
@@ -315,7 +315,7 @@ async function openDetail(id,mode){
   $('confirmDisbursement').dataset.requestId=req.id;
  }
  if(finalPdfReady(req)){
-  actions.innerHTML+='<button class="primary" id="downloadPdf" type="button">Unduh PDF Final</button>';
+  actions.innerHTML+='<button class="primary" id="downloadPdf" type="button">Unduh PDF Pengajuan &amp; Realisasi</button>';
   $('downloadPdf').addEventListener('click',()=>downloadPdf(req));
  }
  $('detailContent').querySelectorAll('[data-doc-open]').forEach(b=>b.onclick=()=>{const d=documents.find(x=>x.id===b.dataset.docOpen);if(d)openDocument(d)});
@@ -417,7 +417,7 @@ async function disburse(id){
   if(error)throw error;
   if(!data?.ok||!data?.document_code)throw new Error(data?.message||'Server tidak mengembalikan kode dokumen.');
   try{sessionStorage.removeItem(idemStorageKey)}catch(_){}
-  status('globalStatus',(data.duplicate?'Kode pencairan sebelumnya ditemukan: ':'Kode pencairan permanen berhasil diterbitkan: ')+data.document_code);
+  status('globalStatus',(data.duplicate?'Kode pencairan sebelumnya ditemukan: ':'Kode pencairan permanen berhasil diterbitkan: ')+data.document_code+(Number(data.overage||0)>0?' · Overbudget '+money(data.overage):' · Nominal sesuai / dalam pagu anggaran.'));
   await loadData();
   openDetail(id,'disbursement');
  }catch(e){
@@ -482,89 +482,75 @@ async function createRequest(e){
 }
 function downloadPdf(req){
  const decisions=finalApprovalDecisionsFor(req);
- if(!finalPdfReady(req)||!decisions){status('globalStatus','Dokumen Final tersedia setelah persetujuan lengkap dan minimal satu realisasi masuk ke Treasury.');return}
+ if(!finalPdfReady(req)||!decisions){status('globalStatus','PDF tersedia setelah persetujuan lengkap dan kode realisasi diterbitkan.');return}
  const {jsPDF}=window.jspdf||{};
  if(!jsPDF){status('globalStatus','Generator PDF belum siap. Muat ulang halaman.');return}
  const doc=new jsPDF({unit:'mm',format:'a4'});
  if(typeof doc.autoTable!=='function'){status('globalStatus','Komponen tabel PDF belum siap. Muat ulang halaman.');return}
  const allRows=items.filter(x=>x.request_id===req.id);
- const initialRows=allRows.filter(x=>Number(x.revision_number)===0).sort((a,b)=>a.line_no-b.line_no);
- const finalRows=currentItems(req);
- const linked=disbursements.filter(d=>d.request_id===req.id&&d.status==='linked').sort((a,b)=>String(a.disbursement_date).localeCompare(String(b.disbursement_date)));
- const realized=linked.reduce((n,d)=>n+Number(d.amount||0),0);
+ const applicationRows=allRows.filter(x=>Number(x.revision_number)===0).sort((a,b)=>a.line_no-b.line_no);
+ const issued=disbursements.filter(d=>d.request_id===req.id&&d.status!=='cancelled').sort((a,b)=>String(a.disbursement_date).localeCompare(String(b.disbursement_date)));
+ const issuedTotal=issued.reduce((n,d)=>n+Number(d.amount||0),0);
  const requested=Number(req.requested_amount||0),finalAmount=Number(req.final_amount||0);
- const overage=Math.max(0,realized-finalAmount);
- const latestDate=linked.length?linked[linked.length-1].disbursement_date:null;
+ const overFinal=Math.max(0,issuedTotal-finalAmount),overRequested=Math.max(0,issuedTotal-requested);
+ const remaining=Math.max(0,finalAmount-issuedTotal);
+ const latestDate=issued.length?issued[issued.length-1].disbursement_date:null;
  const fmtDate=v=>v?dateLabel(v):'—';
- const finalDecision=req.status==='disbursed'?'DISETUJUI · REALISASI SELESAI':'DISETUJUI · REALISASI SEBAGIAN';
- doc.setProperties({title:'Dokumen Anggaran Final '+req.document_number,subject:'Gabungan pengajuan, pembengkakan anggaran, dan realisasi',author:'Muhammad Raffi Ramadhan',creator:'PDA'});
- doc.setFont('helvetica','bold');doc.setFontSize(16);doc.text('DOKUMEN ANGGARAN FINAL',105,18,{align:'center'});
- doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text('KELAS X-1',105,24,{align:'center'});
- doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text('Nomor Dokumen: '+req.document_number,14,33);
- let y=39;
- const identity=[
-  ['Nama kegiatan',req.project_name],
-  ['Penanggung jawab',req.person_in_charge],
-  ['Tanggal pengajuan',timeLabel(req.created_at)],
-  ['Tanggal pencairan',fmtDate(latestDate)],
-  ['Metode pencairan',req.disbursement_method==='bank'?'Rekening':'Tunai'],
-  ['Nominal diajukan',money(requested)],
-  ['Nominal final',money(finalAmount)],
-  ['Realisasi anggaran',money(realized)],
-  ['Kelebihan anggaran',money(overage)],
-  ['Keputusan akhir',finalDecision]
+ const method=req.disbursement_method==='bank'?'Rekening':'Tunai';
+ const budgetStatus=issuedTotal>finalAmount?'OVERBUDGET':issuedTotal===finalAmount?'SESUAI ANGGARAN FINAL':'DI BAWAH ANGGARAN FINAL';
+ const requestComparison=issuedTotal>requested?'Melebihi pengajuan sebesar '+money(overRequested):issuedTotal===requested?'Sesuai nominal pengajuan':'Di bawah nominal pengajuan';
+ const decision=req.status==='disbursed'?'DISETUJUI · REALISASI SELESAI':req.status==='partially_disbursed'?'DISETUJUI · REALISASI SEBAGIAN':'DISETUJUI · KODE REALISASI DITERBITKAN';
+ const headStyles={fillColor:[48,56,65],textColor:[255,255,255],fontStyle:'bold'};
+ const baseStyles={fontSize:8,cellPadding:2.5,overflow:'linebreak',valign:'middle'};
+ const addTitle=(title,subtitle)=>{
+  doc.setFont('helvetica','bold');doc.setFontSize(15);doc.text(title,105,18,{align:'center'});
+  doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text('KELAS X-1',105,24,{align:'center'});
+  doc.setFont('helvetica','bold');doc.setFontSize(9);doc.text('Nomor Dokumen: '+req.document_number,14,33);
+  doc.setFont('helvetica','normal');doc.setFontSize(8);doc.text(subtitle,14,38);
+ };
+ doc.setProperties({title:'Dokumen Pengajuan dan Realisasi Anggaran '+req.document_number,subject:'Dua dokumen resmi: pengajuan anggaran dan realisasi anggaran',author:'Muhammad Raffi Ramadhan',creator:'PDA'});
+ // DOKUMEN 1 — PENGAJUAN ANGGARAN
+ addTitle('DOKUMEN PENGAJUAN ANGGARAN','DOKUMEN 1 DARI 2');
+ const applicationIdentity=[
+  ['Nama kegiatan',req.project_name],['Penanggung jawab',req.person_in_charge],
+  ['Tanggal pengajuan',timeLabel(req.created_at)],['Nominal diajukan',money(requested)],
+  ['Nominal final disetujui',money(finalAmount)],['Keputusan akhir',decision]
  ];
- doc.autoTable({startY:y,head:[['IDENTITAS DOKUMEN','KETERANGAN']],body:identity,theme:'grid',styles:{fontSize:8,cellPadding:2.5,overflow:'linebreak'},headStyles:{fillColor:[48,56,65]},columnStyles:{0:{cellWidth:58,fontStyle:'bold'},1:{cellWidth:124}}});
- y=doc.lastAutoTable.finalY+8;
- if(req.disbursement_method==='bank'){
-  doc.autoTable({startY:y,head:[['INFORMASI REKENING','KETERANGAN']],body:[
-   ['Jenis layanan',req.account_provider_type==='bank'?'Bank':'E-Wallet'],
-   ['Bank / E-Wallet',req.account_provider==='other'?req.account_provider_other:(req.account_provider_label||req.account_provider||'—')],
-   ['Nomor rekening',req.account_number||'—'],
-   ['Nama pemilik rekening',req.account_holder||'—']
-  ],theme:'grid',styles:{fontSize:8,cellPadding:2.5},headStyles:{fillColor:[48,56,65]},columnStyles:{0:{cellWidth:58,fontStyle:'bold'},1:{cellWidth:124}}});
-  y=doc.lastAutoTable.finalY+8;
- }
- doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text('I. DOKUMEN PENGAJUAN ANGGARAN',14,y);y+=3;
- doc.autoTable({startY:y,head:[['No.','Uraian kebutuhan','Volume','Satuan','Harga satuan','Subtotal']],body:(initialRows.length?initialRows:finalRows).map((x,i)=>[i+1,x.description,x.quantity,x.unit,money(x.unit_price),money(x.subtotal)]),theme:'grid',styles:{fontSize:7,cellPadding:2,overflow:'linebreak'},headStyles:{fillColor:[48,56,65]}});
- y=doc.lastAutoTable.finalY+8;
- if(finalAmount>requested){
-  if(y>240){doc.addPage();y=20}
-  doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text('II. DOKUMEN PEMBENGKAKAN ANGGARAN',14,y);y+=3;
-  doc.autoTable({startY:y,head:[['KETERANGAN','NOMINAL']],body:[
-   ['Anggaran pengajuan',money(requested)],
-   ['Anggaran final disetujui',money(finalAmount)],
-   ['Pembengkakan anggaran',money(finalAmount-requested)]
-  ],theme:'grid',styles:{fontSize:8,cellPadding:2.5},headStyles:{fillColor:[48,56,65]},columnStyles:{0:{cellWidth:90,fontStyle:'bold'},1:{cellWidth:92,halign:'right'}}});
-  y=doc.lastAutoTable.finalY+5;
-  doc.autoTable({startY:y,head:[['No.','Uraian kebutuhan final','Volume','Satuan','Harga satuan','Subtotal']],body:finalRows.map((x,i)=>[i+1,x.description,x.quantity,x.unit,money(x.unit_price),money(x.subtotal)]),theme:'grid',styles:{fontSize:7,cellPadding:2,overflow:'linebreak'},headStyles:{fillColor:[48,56,65]}});
-  y=doc.lastAutoTable.finalY+8;
- }else{
-  if(y>240){doc.addPage();y=20}
-  doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text('II. PENETAPAN ANGGARAN FINAL',14,y);y+=3;
-  doc.autoTable({startY:y,head:[['KETERANGAN','NOMINAL']],body:[['Anggaran pengajuan',money(requested)],['Anggaran final disetujui',money(finalAmount)],['Perubahan terhadap pengajuan',money(finalAmount-requested)]],theme:'grid',styles:{fontSize:8,cellPadding:2.5},headStyles:{fillColor:[48,56,65]}});
-  y=doc.lastAutoTable.finalY+8;
- }
- if(y>235){doc.addPage();y=20}
- doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text('III. REALISASI ANGGARAN',14,y);y+=3;
- doc.autoTable({startY:y,head:[['No.','Tanggal','Kode invoice','ID transaksi Treasury','Nominal']],body:linked.map((d,i)=>[i+1,fmtDate(d.disbursement_date),d.document_code||'—',d.treasury_transaction_id||'—',money(d.amount)]),theme:'grid',styles:{fontSize:7,cellPadding:2,overflow:'linebreak'},headStyles:{fillColor:[48,56,65]},columnStyles:{4:{halign:'right'}}});
+ doc.autoTable({startY:44,head:[['IDENTITAS DOKUMEN','KETERANGAN']],body:applicationIdentity,theme:'grid',styles:baseStyles,headStyles,columnStyles:{0:{cellWidth:58,fontStyle:'bold'},1:{cellWidth:124}}});
+ let y=doc.lastAutoTable.finalY+8;
+ doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text('RINCIAN PENGAJUAN ANGGARAN',14,y);y+=3;
+ doc.autoTable({startY:y,head:[['No.','Uraian kebutuhan','Volume','Satuan','Harga satuan','Subtotal']],body:applicationRows.map((x,i)=>[i+1,x.description,x.quantity,x.unit,money(x.unit_price),money(x.subtotal)]),theme:'grid',styles:{fontSize:7,cellPadding:2,overflow:'linebreak',valign:'middle'},headStyles,columnStyles:{0:{cellWidth:10,halign:'center'},1:{cellWidth:66},2:{cellWidth:18,halign:'right'},3:{cellWidth:18},4:{cellWidth:34,halign:'right'},5:{cellWidth:34,halign:'right'}}});
  y=doc.lastAutoTable.finalY+4;
- doc.autoTable({startY:y,head:[['RINGKASAN REALISASI','NOMINAL']],body:[
-  ['Total realisasi',money(realized)],
-  ['Anggaran final',money(finalAmount)],
-  ['Kelebihan anggaran',money(overage)]
- ],theme:'grid',styles:{fontSize:8,cellPadding:2.5},headStyles:{fillColor:[48,56,65]},columnStyles:{0:{fontStyle:'bold'},1:{halign:'right'}}});
- y=doc.lastAutoTable.finalY+13;
- if(y>235){doc.addPage();y=25}
- doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text('PENGESAHAN DIGITAL',105,y,{align:'center'});y+=8;
- doc.setDrawColor(90);doc.roundedRect(55,y,100,48,2,2,'S');
- doc.setFont('helvetica','bold');doc.setFontSize(9);doc.text('BENDAHARA 1',105,y+8,{align:'center'});
- doc.setFont('helvetica','normal');doc.setFontSize(7);doc.text('E-SIGNATURE CODE',105,y+17,{align:'center'});
- doc.setFont('helvetica','bold');doc.setFontSize(9);doc.text(decisions.treasurer.esignature_code,105,y+25,{align:'center'});
- doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text('Muhammad Raffi Ramadhan',105,y+39,{align:'center'});
- doc.setFontSize(7);doc.text('Ditandatangani secara elektronik oleh Bendahara 1',105,y+44,{align:'center'});
- doc.save(req.document_number.replaceAll('/','-')+'-FINAL-REV-'+String(req.current_revision).padStart(2,'0')+'.pdf');
- status('globalStatus','Dokumen Final gabungan berhasil dibuat.');
+ doc.autoTable({startY:y,body:[['TOTAL PENGAJUAN',money(requested)],['ANGGARAN FINAL DISETUJUI',money(finalAmount)]],theme:'grid',styles:{...baseStyles,fontStyle:'bold'},columnStyles:{0:{cellWidth:90},1:{cellWidth:92,halign:'right'}}});
+ // DOKUMEN 2 — REALISASI ANGGARAN
+ doc.addPage();
+ addTitle('DOKUMEN REALISASI ANGGARAN','DOKUMEN 2 DARI 2 · DITERBITKAN OLEH BENDAHARA 1');
+ const realizationIdentity=[
+  ['Nama kegiatan',req.project_name],['Penanggung jawab',req.person_in_charge],
+  ['Tanggal pengajuan',timeLabel(req.created_at)],['Tanggal pencairan / penerbitan kode',fmtDate(latestDate)],
+  ['Metode pencairan',method],['Nominal pengajuan',money(requested)],
+  ['Nominal final disetujui',money(finalAmount)],['Nominal realisasi diterbitkan',money(issuedTotal)],
+  ['Status terhadap pengajuan',requestComparison],['Status terhadap anggaran final',budgetStatus],
+  ['Kelebihan dari anggaran final',money(overFinal)],['Sisa anggaran final',money(remaining)],
+  ['Keputusan akhir',decision]
+ ];
+ doc.autoTable({startY:44,head:[['IDENTITAS DOKUMEN','KETERANGAN']],body:realizationIdentity,theme:'grid',styles:baseStyles,headStyles,columnStyles:{0:{cellWidth:65,fontStyle:'bold'},1:{cellWidth:117}}});
+ let ry=doc.lastAutoTable.finalY+7;
+ doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text('RINCIAN KODE REALISASI / INVOICE',14,ry);ry+=3;
+ doc.autoTable({startY:ry,head:[['No.','Tanggal','Kode invoice permanen','Nominal','Status Treasury']],body:issued.map((d,i)=>[i+1,fmtDate(d.disbursement_date),d.document_code||'—',money(d.amount),d.status==='linked'?'Sudah dicatat':'Menunggu input manual']),theme:'grid',styles:{fontSize:7,cellPadding:2,overflow:'linebreak',valign:'middle'},headStyles,columnStyles:{0:{cellWidth:10,halign:'center'},1:{cellWidth:25},2:{cellWidth:62},3:{cellWidth:35,halign:'right'},4:{cellWidth:37}}});
+ ry=doc.lastAutoTable.finalY+5;
+ doc.autoTable({startY:ry,head:[['RINGKASAN REALISASI','NOMINAL / STATUS']],body:[['Total nominal kode diterbitkan',money(issuedTotal)],['Anggaran final disetujui',money(finalAmount)],['Kelebihan anggaran final',money(overFinal)],['Sisa anggaran final',money(remaining)],['Status',budgetStatus]],theme:'grid',styles:baseStyles,headStyles,columnStyles:{0:{cellWidth:90,fontStyle:'bold'},1:{cellWidth:92,halign:'right'}}});
+ ry=doc.lastAutoTable.finalY+10;
+ if(ry>235){doc.addPage();ry=22}
+ doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text('PENGESAHAN DIGITAL',105,ry,{align:'center'});ry+=6;
+ doc.setDrawColor(90);doc.roundedRect(55,ry,100,43,2,2,'S');
+ doc.setFont('helvetica','bold');doc.setFontSize(9);doc.text('BENDAHARA 1',105,ry+7,{align:'center'});
+ doc.setFont('helvetica','normal');doc.setFontSize(7);doc.text('E-SIGNATURE CODE',105,ry+15,{align:'center'});
+ doc.setFont('helvetica','bold');doc.setFontSize(9);doc.text(decisions.treasurer.esignature_code,105,ry+23,{align:'center'});
+ doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text('Muhammad Raffi Ramadhan',105,ry+34,{align:'center'});
+ doc.setFontSize(7);doc.text('Ditandatangani secara elektronik oleh Bendahara 1',105,ry+39,{align:'center'});
+ doc.save(req.document_number.replaceAll('/','-')+'-PENGAJUAN-DAN-REALISASI-REV-'+String(req.current_revision).padStart(2,'0')+'.pdf');
+ status('globalStatus','PDF berisi dua dokumen (Pengajuan Anggaran dan Realisasi Anggaran) berhasil diunduh.');
 }
 async function openDocument(docRow){
  const {data,error}=await sb.storage.from('budget-documents').createSignedUrl(docRow.storage_path,120);
