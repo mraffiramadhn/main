@@ -50,6 +50,7 @@ window.__pdaSdkReady=(async()=>{
   <button data-page="chairman" data-role="chairman" hidden>Persetujuan Ketua</button>
   <button data-page="disbursement" data-role="treasurer" hidden>Pencairan</button>
   <button data-page="archive">Arsip Dokumen</button>
+  <button data-page="realization" hidden aria-hidden="true">Rincian Nota</button>
   <button data-page="admin" data-role="superadmin" hidden>Pengaturan Akses</button>
  </nav>
  <section id="page-dashboard" class="page active">
@@ -107,6 +108,11 @@ window.__pdaSdkReady=(async()=>{
   <div class="pda-card"><h3>Pengaturan role</h3><p class="muted">Penetapan dan pencabutan role Ketua Kelas dilakukan terpusat melalui halaman Kelola Akses Treasury. Role PDA tidak mengubah hak akses transaksi Treasury.</p><a class="button-link" href="/access.html">Buka Kelola Akses Treasury →</a></div>
   <div class="pda-card"><h3>Audit aktivitas PDA</h3><div id="auditRows" class="audit-list"></div></div>
  </section>
+ <section id="page-realization" class="page" hidden>
+  <div class="section-head"><div><div class="eyebrow">REALISASI ANGGARAN</div><h2 id="realizationPageTitle">Rincian nota transaksi</h2><p id="realizationPageNumber" class="muted small"></p></div><button id="backToRealizationDetail" type="button">Kembali ke dokumen</button></div>
+  <div id="realizationPageContent" class="pda-card"></div>
+  <div id="realizationPageActions" class="pda-card detail-actions"></div>
+ </section>
  <section id="detailPanel" class="pda-card detail-panel" hidden>
   <div class="card-head"><div><div class="eyebrow">DETAIL DOKUMEN</div><h2 id="detailTitle">Pengajuan</h2><p id="detailNumber" class="muted small"></p></div><button id="closeDetail" type="button">Tutup</button></div>
   <div id="detailContent"></div>
@@ -128,7 +134,7 @@ window.addEventListener('unhandledrejection',function(event){
  if(el)el.textContent='Proses PDA gagal: '+(event.reason?.message||String(event.reason||'Kesalahan tidak diketahui'));
 });
 </script>
-<script src="/treasury/pda/pda.js?v=20261215-note-flow-d130d746"
+<script src="/treasury/pda/pda.js?v=20261216-dedicated-realization-page"
  onerror="document.getElementById('loginStatus').textContent='File JavaScript PDA gagal dimuat. Periksa deployment dan jalur file.'"></script>
 </body>
 </html>
