@@ -526,7 +526,7 @@ function openRealizationPage(requestId){
   '<div class="detail-actions"><button id="addRealizationItem" type="button">＋ Tambah rincian nota</button></div>';
  const actions=$('realizationPageActions');
  actions.innerHTML='<button class="primary" id="saveRealizationItems" type="button">Simpan rincian nota</button>'+
-  '<button class="primary" id="finalizeRealization" type="button">Hitung &amp; kunci realisasi final</button>'+
+  '<button class="primary" id="finalizeRealization" type="button">Sahkan &amp; kunci realisasi</button>'+
   '<p class="muted small">Simpan dulu perubahan nota. Setelah finalisasi, rincian dan nominal akan dikunci permanen dan menjadi dasar PDF realisasi.</p>';
  (saved.length?saved:[]).forEach(x=>addItemRow('realizationItemsEditor',x));
  if(!saved.length)addItemRow('realizationItemsEditor',{description:'',quantity:1,unit:'pcs',unit_price:0});
@@ -588,7 +588,7 @@ async function finalizeRealization(requestId){
   status('globalStatus','Finalisasi realisasi gagal: '+(e?.message||String(e)));
   alert('Finalisasi realisasi gagal.\\n\\n'+(e?.message||String(e)));
  }finally{
-  if(button&&document.body.contains(button)){button.disabled=false;button.textContent='Hitung & kunci realisasi final'}
+  if(button&&document.body.contains(button)){button.disabled=false;button.textContent='Sahkan & kunci realisasi'}
  }
 }
 async function createRequest(e){
