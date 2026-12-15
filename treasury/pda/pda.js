@@ -271,6 +271,8 @@ async function openDetail(id,mode){
  const req=requests.find(r=>r.id===id);if(!req)return;
  activeRequest=req;
  const rows=currentItems(req),reqApprovals=approvalsFor(req),reqPaid=paidFor(req);
+ const reqDis=disbursements.filter(d=>d.request_id===req.id);
+ const codeEverIssued=reqDis.length>0;
  $('detailTitle').textContent=req.project_name;
  $('detailNumber').textContent=req.document_number;
  let html='<div class="detail-grid">'+
@@ -284,11 +286,10 @@ async function openDetail(id,mode){
  detailCell('Tanggal pengajuan',timeLabel(req.created_at))+
  detailCell('Revisi aktif','REV-'+String(req.current_revision).padStart(2,'0'))+
  '</div>'+'<h3>Rincian penggunaan</h3>'+itemTable(rows)+
- (isTreasurer&&['approved','partially_disbursed'].includes(req.status)?'<h3>Rincian pembelian untuk realisasi</h3><p class="muted small">Rincian ini terpisah dari pengajuan yang telah disetujui. Perubahan hanya bisa dilakukan sebelum kode pencairan pertama diterbitkan.</p><div id="realizationItemsEditor" class="item-editor"></div><div class="total-row"><span>Total realisasi</span><strong id="realizationTotal">'+money(sumItems(realizationItems.filter(x=>x.request_id===req.id)))+'</strong></div><button id="addRealizationItem" type="button">＋ Tambah rincian realisasi</button>':'')+'<h3>Persetujuan</h3>';
+ (isTreasurer&&!codeEverIssued&&['approved','partially_disbursed'].includes(req.status)?'<h3>Rincian pembelian untuk realisasi</h3><p class="muted small">Rincian ini terpisah dari pengajuan yang telah disetujui. Perubahan hanya bisa dilakukan sebelum kode pencairan pertama diterbitkan.</p><div id="realizationItemsEditor" class="item-editor"></div><div class="total-row"><span>Total realisasi</span><strong id="realizationTotal">'+money(sumItems(realizationItems.filter(x=>x.request_id===req.id)))+'</strong></div><button id="addRealizationItem" type="button">＋ Tambah rincian realisasi</button>':'')+'<h3>Persetujuan</h3>';
  html+=reqApprovals.length?'<div class="audit-list">'+reqApprovals.map(a=>'<div class="audit-item"><strong>'+esc(a.approval_stage==='treasurer'?'Bendahara 1':'Ketua Kelas')+' · '+esc(a.decision==='approved'?'Disetujui':'Ditolak')+'</strong><br>'+esc(a.approval_number)+(a.esignature_code?'<br><strong>E-Signature Code: '+esc(a.esignature_code)+'</strong>':'')+'<br>'+timeLabel(a.decided_at)+'<br>'+esc(a.notes||'—')+'</div>').join('')+'</div>':empty('Belum ada keputusan persetujuan.');
  html+='<h3>Realisasi pencairan</h3>';
- const reqDis=disbursements.filter(d=>d.request_id===req.id);
- html+=reqDis.length?'<div class="audit-list">'+reqDis.map(d=>'<div class="audit-item"><strong>'+money(d.amount)+'</strong> · '+dateLabel(d.disbursement_date)+'<br><span class="status-tag '+(d.status==='linked'?'good':'wait')+'">'+(d.status==='linked'?'Sudah masuk Treasury':'Menunggu input manual Treasury')+'</span><br><strong>Kode: '+esc(d.document_code||'—')+'</strong>'+(d.status==='linked'?'<br>ID transaksi: '+esc(d.treasury_transaction_id||'—'):'')+'<br><button type="button" data-copy-disbursement="'+esc(d.document_code||'')+'">Salin kode dokumen</button></div>').join('')+'</div>':empty('Belum ada kode pencairan.');
+ html+=reqDis.length?'<div class="audit-list">'+reqDis.map(d=>'<div class="audit-item"><strong>'+money(d.amount)+'</strong> · '+dateLabel(d.disbursement_date)+'<br><span class="status-tag '+(d.status==='linked'?'good':d.status==='cancelled'?'bad':'wait')+'">'+(d.status==='linked'?'Sudah masuk Treasury':d.status==='cancelled'?'Dibatalkan':'Menunggu input manual Treasury')+'</span><br><strong>Kode: '+esc(d.document_code||'—')+'</strong>'+(d.status==='linked'?'<br>ID transaksi: '+esc(d.treasury_transaction_id||'—'):'')+'<br><button type="button" data-copy-disbursement="'+esc(d.document_code||'')+'">Salin kode dokumen</button></div>').join('')+'</div>':empty('Belum ada kode pencairan.');
  const reqDocs=documents.filter(d=>d.request_id===req.id);
  html+='<h3>Dokumen terarsip</h3>';
  html+=reqDocs.length?'<div class="audit-list">'+reqDocs.map(d=>'<div class="audit-item"><strong>'+esc(d.document_type==='signed_pdf'?'PDF bertanda tangan':d.document_type==='generated_pdf'?'PDF pengajuan':'Dokumen pendukung')+'</strong><br>'+esc(d.file_name)+' · REV-'+String(d.revision_number).padStart(2,'0')+'<br><button type="button" data-doc-open="'+d.id+'">Buka dokumen</button></div>').join('')+'</div>':empty('Belum ada PDF yang diunggah.');
@@ -313,14 +314,17 @@ async function openDetail(id,mode){
   $('approveChairman').onclick=()=>chairmanAction(req.id,'approve');$('rejectChairman').onclick=()=>chairmanAction(req.id,'reject');
  }else if(isTreasurer&&['approved','partially_disbursed'].includes(req.status)){
   const existingRealization=realizationItems.filter(x=>x.request_id===req.id);
-  const locked=disbursements.some(d=>d.request_id===req.id&&d.status!=='cancelled');
-  const realizationAmount=sumItems(existingRealization.length?existingRealization:rows);
-  const editor=$('realizationItemsEditor');
-  if(editor){(existingRealization.length?existingRealization:rows).forEach(x=>addItemRow('realizationItemsEditor',x));if(locked){editor.querySelectorAll('input,button').forEach(el=>el.disabled=true);$('addRealizationItem').disabled=true;}else{$('addRealizationItem').onclick=()=>addItemRow('realizationItemsEditor');actions.innerHTML='<button class="primary" id="saveRealizationItems" type="button">Simpan rincian realisasi</button>';}}
-  const remaining=Math.max(0,Number(req.final_amount)-reservedFor(req));
-  actions.innerHTML+='<div class="disburse-form">'+(isTreasurer&&!locked?'<div class="pda-card" style="padding:14px;margin-bottom:12px"><h3>Edit penanggung jawab</h3><label>Nama lengkap penanggung jawab<input id="editPersonInCharge" maxlength="120" value="'+esc(req.person_in_charge)+'" required></label><button type="button" id="savePersonInCharge">Simpan penanggung jawab</button><p class="muted small">Nama dikunci setelah kode pencairan diterbitkan.</p></div>':locked?'<p class="muted small">Identitas dan rincian realisasi terkunci karena kode pencairan sudah diterbitkan.</p>':'')+'<label>Nominal realisasi anggaran<input id="disburseAmount" type="number" min="1" value="'+realizationAmount+'" readonly></label><label>Tanggal pencairan<input id="disburseDate" type="date" value="'+today()+'"></label><label>Metode<select id="disburseMethod"><option value="cash" '+(req.disbursement_method==='cash'?'selected':'')+'>Tunai</option><option value="bank" '+(req.disbursement_method==='bank'?'selected':'')+'>Rekening</option></select></label><label>Disalurkan oleh<select id="disburseCashier" required><option value="">Pilih bendahara</option><option value="Muhammad Raffi Ramadhan">Bendahara 1 — Muhammad Raffi Ramadhan</option><option value="Kinandra Radianty Maharani">Bendahara 2 — Kinandra Radianty Maharani</option></select></label><button class="primary" id="confirmDisbursement">Terbitkan kode pencairan</button><p class="muted small">Nominal realisasi boleh melebihi pengajuan maupun anggaran final. Kelebihan akan dicatat sebagai overbudget. Kode permanen tidak mengubah saldo Treasury sampai dimasukkan pada transaksi manual.</p></div>';
-  const saveButton=$('saveRealizationItems');if(saveButton)saveButton.addEventListener('click',()=>saveRealizationItems(req.id));
-  if($('confirmDisbursement'))$('confirmDisbursement').dataset.requestId=req.id;
+  const locked=codeEverIssued;
+  if(!locked){
+   const realizationAmount=sumItems(existingRealization.length?existingRealization:rows);
+   const editor=$('realizationItemsEditor');
+   if(editor){(existingRealization.length?existingRealization:rows).forEach(x=>addItemRow('realizationItemsEditor',x));$('addRealizationItem').onclick=()=>addItemRow('realizationItemsEditor');actions.innerHTML='<button class="primary" id="saveRealizationItems" type="button">Simpan rincian realisasi</button>';}
+   actions.innerHTML+='<div class="disburse-form"><div class="pda-card" style="padding:14px;margin-bottom:12px"><h3>Edit penanggung jawab</h3><label>Nama lengkap penanggung jawab<input id="editPersonInCharge" maxlength="120" value="'+esc(req.person_in_charge)+'" required></label><button type="button" id="savePersonInCharge">Simpan penanggung jawab</button></div><label>Nominal realisasi anggaran<input id="disburseAmount" type="number" min="1" value="'+realizationAmount+'" readonly></label><label>Tanggal pencairan<input id="disburseDate" type="date" value="'+today()+'"></label><label>Metode<select id="disburseMethod"><option value="cash" '+(req.disbursement_method==='cash'?'selected':'')+'>Tunai</option><option value="bank" '+(req.disbursement_method==='bank'?'selected':'')+'>Rekening</option></select></label><label>Disalurkan oleh<select id="disburseCashier" required><option value="">Pilih bendahara</option><option value="Muhammad Raffi Ramadhan">Bendahara 1 — Muhammad Raffi Ramadhan</option><option value="Kinandra Radianty Maharani">Bendahara 2 — Kinandra Radianty Maharani</option></select></label><button class="primary" id="confirmDisbursement">Terbitkan kode pencairan</button><p class="muted small">Nominal realisasi mengikuti total rincian yang tersimpan dan boleh melebihi anggaran final. Kelebihan dicatat sebagai overbudget.</p></div>';
+   const saveButton=$('saveRealizationItems');if(saveButton)saveButton.addEventListener('click',()=>saveRealizationItems(req.id));
+   if($('confirmDisbursement'))$('confirmDisbursement').dataset.requestId=req.id;
+  }else{
+   actions.innerHTML+='<p class="muted small">Dokumen dan kode sudah pernah diterbitkan. Identitas, rincian realisasi, dan penerbitan ulang terkunci permanen.</p>';
+  }
  }
  if(finalPdfReady(req)){
   actions.innerHTML+='<button class="primary" id="downloadPdf" type="button">Unduh PDF Pengajuan &amp; Realisasi</button>';
@@ -546,10 +550,12 @@ function downloadPdf(req){
  const applicationRows=allRows.filter(x=>Number(x.revision_number)===Number(decisions.treasurer.revision_number)).sort((a,b)=>a.line_no-b.line_no);
  const savedRealizationRows=pdfRealizationRows;
  const realizationRows=savedRealizationRows;
- const issued=disbursements.filter(d=>d.request_id===req.id&&d.status!=='cancelled').sort((a,b)=>String(a.disbursement_date).localeCompare(String(b.disbursement_date)));
+ const issued=disbursements.filter(d=>d.request_id===req.id&&d.status==='linked').sort((a,b)=>String(a.disbursement_date).localeCompare(String(b.disbursement_date)));
  const issuedTotal=issued.reduce((n,d)=>n+Number(d.amount||0),0);
+ const realizationTotal=sumItems(realizationRows);
+ if(issuedTotal!==realizationTotal){status('globalStatus','PDF ditahan: total rincian realisasi ('+money(realizationTotal)+') tidak sama dengan total pencairan yang tercatat di Treasury ('+money(issuedTotal)+').');return}
  const requested=Number(req.requested_amount||0),finalAmount=Number(req.final_amount||0);
- const approvedFinal=applicationRows.reduce((n,x)=>n+Number(x.subtotal||0),0)||finalAmount;
+ const approvedFinal=finalAmount||applicationRows.reduce((n,x)=>n+Number(x.subtotal||0),0);
  const overFinal=Math.max(0,issuedTotal-approvedFinal),overRequested=Math.max(0,issuedTotal-requested);
  const remaining=Math.max(0,approvedFinal-issuedTotal);
  const latestDate=issued.length?issued[issued.length-1].disbursement_date:null;
@@ -601,7 +607,7 @@ function downloadPdf(req){
   ['Nominal final setelah realisasi',money(finalAmount)],
   ['Keputusan akhir',decision],
   ['Disalurkan oleh',sourceCashLabel],
-  ['Nominal realisasi diterbitkan',money(issuedTotal)],
+  ['Nominal realisasi sesuai rincian tersimpan',money(realizationTotal)],
   ['Status terhadap pengajuan',requestComparison],
   ['Status terhadap anggaran final',budgetStatus],
   ['Kelebihan anggaran final',money(overFinal)],
@@ -615,7 +621,7 @@ function downloadPdf(req){
  doc.text('RINCIAN KODE REALISASI / INVOICE',14,ry);ry+=3;
  doc.autoTable({startY:ry,head:[['No.','Tanggal','Kode invoice permanen','Disalurkan oleh','Nominal','Status Treasury']],body:issued.map((d,i)=>[i+1,fmtDate(d.disbursement_date),d.document_code||'—',d.cashier_name||'Belum tercatat',money(d.amount),d.status==='linked'?'Sudah dicatat':'Menunggu input manual']),theme:'grid',styles:{fontSize:7,cellPadding:2,overflow:'linebreak',valign:'middle'},headStyles,columnStyles:{0:{cellWidth:8,halign:'center'},1:{cellWidth:22},2:{cellWidth:48},3:{cellWidth:38},4:{cellWidth:28,halign:'right'},5:{cellWidth:38}}});
  ry=doc.lastAutoTable.finalY+5;
- doc.autoTable({startY:ry,head:[['RINGKASAN REALISASI','NOMINAL / STATUS']],body:[['Total nominal kode diterbitkan',money(issuedTotal)],['Anggaran final disetujui',money(approvedFinal)],['Nominal final setelah realisasi',money(finalAmount)],['Kelebihan anggaran final',money(overFinal)],['Sisa anggaran final',money(remaining)],['Status',budgetStatus]],theme:'grid',styles:baseStyles,headStyles,columnStyles:{0:{cellWidth:90,fontStyle:'bold'},1:{cellWidth:92,halign:'right'}}});
+ doc.autoTable({startY:ry,head:[['RINGKASAN REALISASI','NOMINAL / STATUS']],body:[['Total nominal realisasi',money(realizationTotal)],['Anggaran final disetujui',money(approvedFinal)],['Nominal final setelah realisasi',money(finalAmount)],['Kelebihan anggaran final',money(overFinal)],['Sisa anggaran final',money(remaining)],['Status',budgetStatus]],theme:'grid',styles:baseStyles,headStyles,columnStyles:{0:{cellWidth:90,fontStyle:'bold'},1:{cellWidth:92,halign:'right'}}});
  ry=doc.lastAutoTable.finalY+10;
  if(ry>235){doc.addPage();ry=22}
  doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text('PENGESAHAN DIGITAL',105,ry,{align:'center'});ry+=6;
