@@ -317,7 +317,7 @@ async function openDetail(id,mode){
   const editor=$('realizationItemsEditor');
   if(editor){(existingRealization.length?existingRealization:rows).forEach(x=>addItemRow('realizationItemsEditor',x));if(locked){editor.querySelectorAll('input,button').forEach(el=>el.disabled=true);$('addRealizationItem').disabled=true;}else{$('addRealizationItem').onclick=()=>addItemRow('realizationItemsEditor');actions.innerHTML='<button class="primary" id="saveRealizationItems" type="button">Simpan rincian realisasi</button>';}}
   const remaining=Math.max(0,Number(req.final_amount)-reservedFor(req));
-  actions.innerHTML+=reservedFor(req)<Number(req.final_amount)?'<div class="disburse-form"><label>Nominal realisasi anggaran<input id="disburseAmount" type="number" min="1" value="'+(remaining||1)+'"></label><label>Tanggal pencairan<input id="disburseDate" type="date" value="'+today()+'"></label><label>Metode<select id="disburseMethod"><option value="cash" '+(req.disbursement_method==='cash'?'selected':'')+'>Tunai</option><option value="bank" '+(req.disbursement_method==='bank'?'selected':'')+'>Rekening</option></select></label><label>Disalurkan oleh<select id="disburseCashier" required><option value="">Pilih bendahara</option><option value="Muhammad Raffi Ramadhan">Bendahara 1 — Muhammad Raffi Ramadhan</option><option value="Kinandra Radianty Maharani">Bendahara 2 — Kinandra Radianty Maharani</option></select></label><button class="primary" id="confirmDisbursement">Terbitkan kode pencairan</button><p class="muted small">Nominal realisasi boleh melebihi anggaran final. Selisih akan dicatat sebagai kelebihan anggaran. Kode permanen tidak mengubah saldo Treasury sampai dimasukkan pada transaksi manual.</p></div>':'<p class="muted small">Anggaran sudah dialokasikan. Selesaikan seluruh kode yang masih pending pada transaksi manual Treasury.</p>';
+  actions.innerHTML+='<div class="disburse-form"><label>Nominal realisasi anggaran<input id="disburseAmount" type="number" min="1" value="'+(remaining||1)+'"></label><label>Tanggal pencairan<input id="disburseDate" type="date" value="'+today()+'"></label><label>Metode<select id="disburseMethod"><option value="cash" '+(req.disbursement_method==='cash'?'selected':'')+'>Tunai</option><option value="bank" '+(req.disbursement_method==='bank'?'selected':'')+'>Rekening</option></select></label><label>Disalurkan oleh<select id="disburseCashier" required><option value="">Pilih bendahara</option><option value="Muhammad Raffi Ramadhan">Bendahara 1 — Muhammad Raffi Ramadhan</option><option value="Kinandra Radianty Maharani">Bendahara 2 — Kinandra Radianty Maharani</option></select></label><button class="primary" id="confirmDisbursement">Terbitkan kode pencairan</button><p class="muted small">Nominal realisasi boleh melebihi pengajuan maupun anggaran final. Kelebihan akan dicatat sebagai overbudget. Kode permanen tidak mengubah saldo Treasury sampai dimasukkan pada transaksi manual.</p></div>';
   const saveButton=$('saveRealizationItems');if(saveButton)saveButton.addEventListener('click',()=>saveRealizationItems(req.id));
   if($('confirmDisbursement'))$('confirmDisbursement').dataset.requestId=req.id;
  }
@@ -407,11 +407,30 @@ async function disburse(id){
  if(!date){status('globalStatus','Pilih tanggal realisasi terlebih dahulu.');return}
  if(method!==req.disbursement_method){status('globalStatus','Metode realisasi harus sama dengan metode pada pengajuan.');return}
  if(!['Muhammad Raffi Ramadhan','Kinandra Radianty Maharani'].includes(cashierName)){status('globalStatus','Pilih sumber kas Bendahara 1 atau Bendahara 2 terlebih dahulu.');return}
+ const editor=$('realizationItemsEditor');
+ const editorRows=editor?readItems('realizationItemsEditor'):[];
+ const savedRows=realizationItems.filter(x=>x.request_id===req.id).sort((a,b)=>a.line_no-b.line_no);
+ const baselineRows=savedRows.length?savedRows:currentItems(req);
+ const normalizeRows=list=>list.map(x=>({description:String(x.description||'').trim(),quantity:Number(x.quantity||0),unit:String(x.unit||'').trim(),unit_price:Number(x.unit_price||0)}));
+ const editorChanged=!!editor&&JSON.stringify(normalizeRows(editorRows))!==JSON.stringify(normalizeRows(baselineRows));
+ if(editorChanged){
+  status('globalStatus','Ada perubahan rincian yang belum disimpan. Klik “Simpan rincian realisasi” terlebih dahulu sebelum menerbitkan kode.');
+  $('saveRealizationItems')?.focus();
+  editor.scrollIntoView({behavior:'smooth',block:'center'});
+  return;
+ }
  const projectedTotal=reservedFor(req)+amount;
  const overRequest=Math.max(0,projectedTotal-Number(req.requested_amount||0));
  const overFinal=Math.max(0,projectedTotal-Number(req.final_amount||0));
- const confirmation='Terbitkan kode realisasi permanen sebesar '+money(amount)+' · Disalurkan oleh: '+cashierName+'?'+(overRequest>0?' Total realisasi yang diterbitkan akan melebihi pengajuan awal sebesar '+money(overRequest)+'.':'')+(overFinal>0?' Total tersebut juga melebihi anggaran final yang disetujui sebesar '+money(overFinal)+' (OVERBUDGET).':'')+' Data ini akan menjadi dasar Dokumen Realisasi Anggaran. Saldo Treasury tidak berubah sampai kode dimasukkan pada transaksi manual.';
- if(!confirm(confirmation))return;
+ const realizationTotal=sumItems(baselineRows);
+ const detailPreview=baselineRows.map((x,i)=>(i+1)+'. '+x.description+' — '+x.quantity+' '+x.unit+' × '+money(x.unit_price)+' = '+money(x.subtotal??(Number(x.quantity)*Number(x.unit_price)))).join('\\n');
+ const confirmation='KONFIRMASI RINCIAN REALISASI\\n\\nApakah seluruh rincian pembelian berikut sudah sesuai dan benar untuk Dokumen Realisasi?\\n\\n'+detailPreview+'\\n\\nTotal rincian: '+money(realizationTotal)+'\\nNominal kode yang akan diterbitkan: '+money(amount)+'\\nDisalurkan oleh: '+cashierName+(overRequest>0?'\\nMelebihi pengajuan awal: '+money(overRequest):'')+(overFinal>0?'\\nOVERBUDGET dari anggaran final: '+money(overFinal):'')+'\\n\\nPilih OK/Ya untuk menerbitkan kode. Pilih Batal/Tidak untuk kembali membenahi rincian. Dokumen Realisasi akan menggunakan rincian di atas.';
+ if(!confirm(confirmation)){
+  status('globalStatus','Penerbitan dibatalkan. Silakan periksa dan benahi rincian pembelian realisasi, lalu simpan sebelum menerbitkan kode.');
+  editor?.scrollIntoView({behavior:'smooth',block:'center'});
+  editor?.querySelector('input')?.focus();
+  return;
+ }
  const originalLabel=btn.textContent;
  btn.disabled=true;btn.textContent='Menerbitkan kode…';
  status('globalStatus','Menerbitkan kode dokumen permanen…');
