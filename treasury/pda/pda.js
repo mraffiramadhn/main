@@ -106,10 +106,11 @@ function requestStatusLabel(req){
 let currentUser=null,treasuryRole=null,budgetRole=null,isTreasurer=false,isChairman=false,isSuperadmin=false;
 let requests=[],items=[],realizationItems=[],approvals=[],disbursements=[],documents=[],auditRows=[],activeRequest=null,guardTimer=null,guardBusy=false;
 const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Jakarta'});
+const CHAIRMAN_NAME='Mochammad Zhafarani Azzhauhar';
 function showLogin(message){setHidden('loginCard',false);setHidden('appShell',true);if(message)status('loginStatus',message)}
 function showApp(){setHidden('loginCard',true);setHidden('appShell',false)}
 function setRoleUI(){
- const label=isSuperadmin?'Bendahara 1 · Superadmin':isTreasurer?'Bendahara 1':isChairman?'Ketua Kelas':'Pemohon';
+ const label=isSuperadmin?'Bendahara 1 · Superadmin':isTreasurer?'Bendahara 1':isChairman?'Ketua Kelas · '+CHAIRMAN_NAME:'Pemohon';
  $('roleLabel').textContent=label;
  document.querySelectorAll('[data-role="treasurer"]').forEach(el=>el.hidden=!isTreasurer);
  document.querySelectorAll('[data-role="chairman"]').forEach(el=>el.hidden=!isChairman);
@@ -332,7 +333,7 @@ async function openDetail(id,mode){
   html+='<h3>Rincian nota transaksi / realisasi</h3><p class="muted small">Kode realisasi sudah aktif. Buka halaman khusus untuk memasukkan rincian sesuai nota transaksi.</p><button id="openRealizationPage" type="button" class="primary">Buka halaman rincian nota</button>';
  }
  html+='<h3>Persetujuan final</h3>';
- html+=reqApprovals.length?'<div class="audit-list">'+reqApprovals.map(a=>'<div class="audit-item"><strong>'+esc(a.approval_stage==='treasurer'?'Bendahara 1':'Ketua Kelas')+' · '+esc(a.decision==='approved'?'Disetujui':'Ditolak')+'</strong><br>'+esc(a.approval_number)+(a.esignature_code?'<br><strong>E-Signature Code: '+esc(a.esignature_code)+'</strong>':'')+'<br>'+timeLabel(a.decided_at)+'<br>'+esc(a.notes||'—')+'</div>').join('')+'</div>':empty('Belum ada keputusan persetujuan.');
+ html+=reqApprovals.length?'<div class="audit-list">'+reqApprovals.map(a=>'<div class="audit-item"><strong>'+esc(a.approval_stage==='treasurer'?'Bendahara 1':CHAIRMAN_NAME)+' · '+esc(a.decision==='approved'?'Disetujui':'Ditolak')+'</strong><br>'+esc(a.approval_number)+(a.esignature_code?'<br><strong>E-Signature Code: '+esc(a.esignature_code)+'</strong>':'')+'<br>'+timeLabel(a.decided_at)+'<br>'+esc(a.notes||'—')+'</div>').join('')+'</div>':empty('Belum ada keputusan persetujuan.');
  html+='<h3>Riwayat kode realisasi</h3>';
  html+=reqDis.length?'<div class="audit-list">'+reqDis.map(d=>{
   const label=d.status==='linked'?'Sudah masuk Treasury':d.status==='cancelled'?'Dibatalkan':d.is_provisional?'Aktif · menunggu nota transaksi':'Final · menunggu pencatatan Treasury';
@@ -701,7 +702,7 @@ function downloadPdf(req){
  y=doc.lastAutoTable.finalY+9;
  if(y>235){doc.addPage();y=22}
  doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text('PENGESAHAN DIGITAL DOKUMEN PENGAJUAN',105,y,{align:'center'});y+=5;
- doc.autoTable({startY:y,head:[['BENDAHARA 1','KETUA KELAS']],body:[['E-SIGNATURE CODE\n'+decisions.treasurer.esignature_code+'\nMuhammad Raffi Ramadhan','E-SIGNATURE CODE\n'+decisions.chairman.esignature_code+'\nKetua Kelas']],theme:'grid',styles:{fontSize:8,cellPadding:5,halign:'center',valign:'middle',minCellHeight:25},headStyles, columnStyles:{0:{cellWidth:91},1:{cellWidth:91}}});
+ doc.autoTable({startY:y,head:[['BENDAHARA 1','KETUA KELAS']],body:[['E-SIGNATURE CODE\n'+decisions.treasurer.esignature_code+'\nMuhammad Raffi Ramadhan','E-SIGNATURE CODE\n'+decisions.chairman.esignature_code+'\n'+CHAIRMAN_NAME]],theme:'grid',styles:{fontSize:8,cellPadding:5,halign:'center',valign:'middle',minCellHeight:25},headStyles, columnStyles:{0:{cellWidth:91},1:{cellWidth:91}}});
  // DOKUMEN 2 — REALISASI ANGGARAN
  doc.addPage();
  addTitle('DOKUMEN REALISASI ANGGARAN','DOKUMEN 2 DARI 2 · DITERBITKAN OLEH BENDAHARA 1');
@@ -733,7 +734,7 @@ function downloadPdf(req){
  ry=doc.lastAutoTable.finalY+10;
  if(ry>235){doc.addPage();ry=22}
  doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text('PENGESAHAN DIGITAL',105,ry,{align:'center'});ry+=6;
- doc.autoTable({startY:ry,head:[['BENDAHARA 1','KETUA KELAS']],body:[['E-SIGNATURE CODE\n'+decisions.treasurer.esignature_code+'\nMuhammad Raffi Ramadhan','E-SIGNATURE CODE\n'+decisions.chairman.esignature_code+'\nKetua Kelas']],theme:'grid',styles:{fontSize:8,cellPadding:5,halign:'center',valign:'middle',minCellHeight:25},headStyles, columnStyles:{0:{cellWidth:91},1:{cellWidth:91}}});
+ doc.autoTable({startY:ry,head:[['BENDAHARA 1','KETUA KELAS']],body:[['E-SIGNATURE CODE\n'+decisions.treasurer.esignature_code+'\nMuhammad Raffi Ramadhan','E-SIGNATURE CODE\n'+decisions.chairman.esignature_code+'\n'+CHAIRMAN_NAME]],theme:'grid',styles:{fontSize:8,cellPadding:5,halign:'center',valign:'middle',minCellHeight:25},headStyles, columnStyles:{0:{cellWidth:91},1:{cellWidth:91}}});
  doc.save(req.document_number.replaceAll('/','-')+'-PENGAJUAN-DAN-REALISASI-REV-'+String(req.current_revision).padStart(2,'0')+'.pdf');
  status('globalStatus','PDF berisi dua dokumen (Pengajuan Anggaran dan Realisasi Anggaran) berhasil diunduh.');
 }
