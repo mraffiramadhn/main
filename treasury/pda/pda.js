@@ -398,7 +398,11 @@ async function disburse(id){
  
  if(!date){status('globalStatus','Pilih tanggal realisasi terlebih dahulu.');return}
  if(method!==req.disbursement_method){status('globalStatus','Metode realisasi harus sama dengan metode pada pengajuan.');return}
- if(!confirm('Terbitkan kode pencairan permanen sebesar '+money(amount)+'?'+(amount>remaining?' Nominal ini melebihi sisa anggaran final sebesar '+money(amount-remaining)+'. Kelebihan akan ditampilkan pada dokumen final.':'')+' Saldo Treasury tidak akan berubah sampai kode dimasukkan pada transaksi manual.'))return;
+ const projectedTotal=reservedFor(req)+amount;
+ const overRequest=Math.max(0,projectedTotal-Number(req.requested_amount||0));
+ const overFinal=Math.max(0,projectedTotal-Number(req.final_amount||0));
+ const confirmation='Terbitkan kode realisasi permanen sebesar '+money(amount)+'?'+(overRequest>0?' Total realisasi yang diterbitkan akan melebihi pengajuan awal sebesar '+money(overRequest)+'.':'')+(overFinal>0?' Total tersebut juga melebihi anggaran final yang disetujui sebesar '+money(overFinal)+' (OVERBUDGET).':'')+' Data ini akan menjadi dasar Dokumen Realisasi Anggaran. Saldo Treasury tidak berubah sampai kode dimasukkan pada transaksi manual.';
+ if(!confirm(confirmation))return;
  const originalLabel=btn.textContent;
  btn.disabled=true;btn.textContent='Menerbitkan kode…';
  status('globalStatus','Menerbitkan kode dokumen permanen…');
