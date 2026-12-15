@@ -654,7 +654,7 @@ function downloadPdf(req){
  y=doc.lastAutoTable.finalY+9;
  if(y>235){doc.addPage();y=22}
  doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text('PENGESAHAN DIGITAL DOKUMEN PENGAJUAN',105,y,{align:'center'});y+=5;
- doc.autoTable({startY:y,head:[['BENDAHARA 1','KETUA KELAS']],body:[['E-SIGNATURE CODE\\n'+decisions.treasurer.esignature_code+'\\nMuhammad Raffi Ramadhan','E-SIGNATURE CODE\\n'+decisions.chairman.esignature_code+'\\nKetua Kelas']],theme:'grid',styles:{fontSize:8,cellPadding:5,halign:'center',valign:'middle',minCellHeight:25},headStyles, columnStyles:{0:{cellWidth:91},1:{cellWidth:91}});
+ doc.autoTable({startY:y,head:[['BENDAHARA 1','KETUA KELAS']],body:[['E-SIGNATURE CODE\\n'+decisions.treasurer.esignature_code+'\nMuhammad Raffi Ramadhan','E-SIGNATURE CODE\\n'+decisions.chairman.esignature_code+'\nKetua Kelas']],theme:'grid',styles:{fontSize:8,cellPadding:5,halign:'center',valign:'middle',minCellHeight:25},headStyles, columnStyles:{0:{cellWidth:91},1:{cellWidth:91}}});
  // DOKUMEN 2 — REALISASI ANGGARAN
  doc.addPage();
  addTitle('DOKUMEN REALISASI ANGGARAN','DOKUMEN 2 DARI 2 · DITERBITKAN OLEH BENDAHARA 1');
