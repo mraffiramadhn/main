@@ -533,8 +533,8 @@ function openRealizationPage(requestId){
  $('finalizeRealization').onclick=()=>finalizeRealization(requestId);
  showPage('realization');
  activeRequest=req;
- $('realizationPage').hidden=false;
- $('realizationPage').scrollIntoView({behavior:'smooth',block:'start'});
+ const realizationPage=$('page-realization');
+ if(realizationPage)realizationPage.scrollIntoView({behavior:'smooth',block:'start'});
  updateFormTotal('realizationItemsEditor');
 }
 async function saveRealizationItems(requestId){
