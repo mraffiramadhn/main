@@ -218,7 +218,7 @@ function finalPdfReady(req){
  const decisions=finalApprovalDecisionsFor(req);
  if(!decisions||decisions.treasurer.decision!=='approved'||decisions.chairman?.decision!=='approved')return false;
  const active=activeDisbursement(req);
- if(!active||active.is_provisional||!active.realization_finalized_at||Number(active.amount||0)<=0)return false;
+ if(!active||active.is_provisional||!active.realization_finalized_at||! /^[A-Z0-9]{20}$/.test(active.realization_esignature_code||'')||Number(active.amount||0)<=0)return false;
  const total=sumItems(realizationItems.filter(x=>x.request_id===req.id));
  return total===Number(active.amount||0);
 }
@@ -573,7 +573,7 @@ async function finalizeRealization(requestId){
  if(!savedRows.length){status('globalStatus','Belum ada rincian nota transaksi yang tersimpan.');return}
  const total=sumItems(savedRows),approved=Number(req.final_amount||0),delta=total-approved;
  const comparison=delta>0?'MELEBIHI ANGGARAN FINAL sebesar '+money(delta):delta<0?'DI BAWAH ANGGARAN FINAL; sisa '+money(Math.abs(delta)):'SESUAI ANGGARAN FINAL';
- const confirmation='FINALISASI REALISASI\\n\\nTotal nota tersimpan: '+money(total)+'\\nAnggaran final disetujui: '+money(approved)+'\\nKesimpulan: '+comparison+'\\n\\nSetelah finalisasi, rincian dan nominal dikunci permanen. PDF pengajuan final dan PDF realisasi akan dapat diunduh. Lanjutkan?';
+ const confirmation='PENGESAHAN DOKUMEN REALISASI\\n\\nTotal nota tersimpan: '+money(total)+'\\nAnggaran final disetujui: '+money(approved)+'\\nKesimpulan: '+comparison+'\\n\\nBendahara akan mengesahkan dokumen realisasi menggunakan e-signature baru. Setelah disahkan, rincian, nominal, dan e-signature dikunci permanen. Lanjutkan?';
  if(!confirm(confirmation))return;
  const button=$('finalizeRealization');
  if(button){button.disabled=true;button.textContent='Menghitung…'}
@@ -582,7 +582,7 @@ async function finalizeRealization(requestId){
   if(error)throw error;
   if(!data?.ok)throw new Error(data?.message||'Server tidak mengonfirmasi finalisasi realisasi.');
   const result=data.budget_status|| (Number(data.difference)>0?'MELEBIHI ANGGARAN FINAL':Number(data.difference)<0?'DI BAWAH ANGGARAN FINAL':'SESUAI ANGGARAN FINAL');
-  status('globalStatus','Realisasi berhasil difinalisasi dan dikunci: '+money(data.amount)+'. '+result+'. Kelebihan: '+money(data.overage||0)+' · Sisa: '+money(data.remaining||0)+'.');
+  status('globalStatus','Dokumen realisasi disahkan Bendahara dan dikunci: '+money(data.amount)+'. E-signature baru: '+(data.realization_esignature_code||'—')+'. '+result+'. Kelebihan: '+money(data.overage||0)+' · Sisa: '+money(data.remaining||0)+'.');
   await loadData();openDetail(requestId,'disbursement');
  }catch(e){
   status('globalStatus','Finalisasi realisasi gagal: '+(e?.message||String(e)));
@@ -671,7 +671,7 @@ function downloadPdf(req){
  const sourceCashLabel=sourceCashiers.length?sourceCashiers.join(' / '):'Belum tercatat';
  const budgetStatus=issuedTotal>approvedFinal?'MELEBIHI ANGGARAN FINAL':issuedTotal===approvedFinal?'SESUAI ANGGARAN FINAL':'DI BAWAH ANGGARAN FINAL';
  const requestComparison=issuedTotal>requested?'Melebihi pengajuan sebesar '+money(overRequested):issuedTotal===requested?'Sesuai nominal pengajuan':'Di bawah nominal pengajuan';
- const decision='DISETUJUI · BENDAHARA 1 DAN KETUA KELAS';
+ const decision='DISETUJUI · BENDAHARA 1 DAN KETUA KELAS';\n  const realizationDecision='DISAHKAN · BENDAHARA';
  const headStyles={fillColor:[48,56,65],textColor:[255,255,255],fontStyle:'bold'};
  const baseStyles={fontSize:8,cellPadding:2.5,overflow:'linebreak',valign:'middle'};
  const addTitle=(title,subtitle)=>{
@@ -705,7 +705,7 @@ function downloadPdf(req){
  doc.autoTable({startY:y,head:[['BENDAHARA 1','KETUA KELAS']],body:[['E-SIGNATURE CODE\n'+decisions.treasurer.esignature_code+'\nMuhammad Raffi Ramadhan','E-SIGNATURE CODE\n'+decisions.chairman.esignature_code+'\n'+CHAIRMAN_NAME]],theme:'grid',styles:{fontSize:8,cellPadding:5,halign:'center',valign:'middle',minCellHeight:25},headStyles, columnStyles:{0:{cellWidth:91},1:{cellWidth:91}}});
  // DOKUMEN 2 — REALISASI ANGGARAN
  doc.addPage();
- addTitle('DOKUMEN REALISASI ANGGARAN','DOKUMEN 2 DARI 2 · DITERBITKAN OLEH BENDAHARA 1');
+ addTitle('DOKUMEN REALISASI ANGGARAN','DOKUMEN 2 DARI 2 · DITERBITKAN OLEH BENDAHARA');
  const realizationIdentity=[
   ['Nama kegiatan',req.project_name],
   ['Penanggung jawab',req.person_in_charge],
