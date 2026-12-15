@@ -311,7 +311,7 @@ async function openDetail(id,mode){
   $('approveChairman').onclick=()=>chairmanAction(req.id,'approve');$('rejectChairman').onclick=()=>chairmanAction(req.id,'reject');
  }else if(isTreasurer&&['approved','partially_disbursed'].includes(req.status)){
   const remaining=Math.max(0,Number(req.final_amount)-reservedFor(req));
-  actions.innerHTML=reservedFor(req)<Number(req.final_amount)?'<div class="disburse-form"><label>Nominal realisasi anggaran<input id="disburseAmount" type="number" min="1" value="'+(remaining||1)+'"></label><label>Tanggal pencairan<input id="disburseDate" type="date" value="'+today()+'"></label><label>Metode<select id="disburseMethod"><option value="cash" '+(req.disbursement_method==='cash'?'selected':'')+'>Tunai</option><option value="bank" '+(req.disbursement_method==='bank'?'selected':'')+'>Rekening</option></select></label><label>Anggaran diambil dari kas<select id="disburseCashier" required><option value="">Pilih bendahara sumber kas</option><option value="Muhammad Raffi Ramadhan">Bendahara 1 — Muhammad Raffi Ramadhan</option><option value="Kinandra Radianty Maharani">Bendahara 2 — Kinandra Radianty Maharani</option></select></label><button class="primary" id="confirmDisbursement">Terbitkan kode pencairan</button><p class="muted small">Nominal realisasi boleh melebihi anggaran final. Selisih akan dicatat sebagai kelebihan anggaran. Kode permanen tidak mengubah saldo Treasury sampai dimasukkan pada transaksi manual.</p></div>':'<p class="muted small">Anggaran sudah dialokasikan. Selesaikan seluruh kode yang masih pending pada transaksi manual Treasury.</p>';
+  actions.innerHTML=reservedFor(req)<Number(req.final_amount)?'<div class="disburse-form"><label>Nominal realisasi anggaran<input id="disburseAmount" type="number" min="1" value="'+(remaining||1)+'"></label><label>Tanggal pencairan<input id="disburseDate" type="date" value="'+today()+'"></label><label>Metode<select id="disburseMethod"><option value="cash" '+(req.disbursement_method==='cash'?'selected':'')+'>Tunai</option><option value="bank" '+(req.disbursement_method==='bank'?'selected':'')+'>Rekening</option></select></label><label>Disalurkan oleh<select id="disburseCashier" required><option value="">Pilih bendahara</option><option value="Muhammad Raffi Ramadhan">Bendahara 1 — Muhammad Raffi Ramadhan</option><option value="Kinandra Radianty Maharani">Bendahara 2 — Kinandra Radianty Maharani</option></select></label><button class="primary" id="confirmDisbursement">Terbitkan kode pencairan</button><p class="muted small">Nominal realisasi boleh melebihi anggaran final. Selisih akan dicatat sebagai kelebihan anggaran. Kode permanen tidak mengubah saldo Treasury sampai dimasukkan pada transaksi manual.</p></div>':'<p class="muted small">Anggaran sudah dialokasikan. Selesaikan seluruh kode yang masih pending pada transaksi manual Treasury.</p>';
   $('confirmDisbursement').dataset.requestId=req.id;
  }
  if(finalPdfReady(req)){
@@ -403,7 +403,7 @@ async function disburse(id){
  const projectedTotal=reservedFor(req)+amount;
  const overRequest=Math.max(0,projectedTotal-Number(req.requested_amount||0));
  const overFinal=Math.max(0,projectedTotal-Number(req.final_amount||0));
- const confirmation='Terbitkan kode realisasi permanen sebesar '+money(amount)+' dari kas '+cashierName+'?'+(overRequest>0?' Total realisasi yang diterbitkan akan melebihi pengajuan awal sebesar '+money(overRequest)+'.':'')+(overFinal>0?' Total tersebut juga melebihi anggaran final yang disetujui sebesar '+money(overFinal)+' (OVERBUDGET).':'')+' Data ini akan menjadi dasar Dokumen Realisasi Anggaran. Saldo Treasury tidak berubah sampai kode dimasukkan pada transaksi manual.';
+ const confirmation='Terbitkan kode realisasi permanen sebesar '+money(amount)+' · Disalurkan oleh: '+cashierName+'?'+(overRequest>0?' Total realisasi yang diterbitkan akan melebihi pengajuan awal sebesar '+money(overRequest)+'.':'')+(overFinal>0?' Total tersebut juga melebihi anggaran final yang disetujui sebesar '+money(overFinal)+' (OVERBUDGET).':'')+' Data ini akan menjadi dasar Dokumen Realisasi Anggaran. Saldo Treasury tidak berubah sampai kode dimasukkan pada transaksi manual.';
  if(!confirm(confirmation))return;
  const originalLabel=btn.textContent;
  btn.disabled=true;btn.textContent='Menerbitkan kode…';
@@ -521,7 +521,7 @@ function downloadPdf(req){
  addTitle('DOKUMEN PENGAJUAN ANGGARAN','DOKUMEN 1 DARI 2');
  const applicationIdentity=[
   ['Nama kegiatan',req.project_name],['Penanggung jawab',req.person_in_charge],
-  ['Tanggal pengajuan',timeLabel(req.created_at)],['Sumber kas',sourceCashLabel],['Nominal diajukan',money(requested)],
+  ['Tanggal pengajuan',timeLabel(req.created_at)],['Disalurkan oleh',sourceCashLabel],['Nominal diajukan',money(requested)],
   ['Nominal final disetujui',money(finalAmount)],['Keputusan akhir',decision]
  ];
  doc.autoTable({startY:44,head:[['IDENTITAS DOKUMEN','KETERANGAN']],body:applicationIdentity,theme:'grid',styles:baseStyles,headStyles,columnStyles:{0:{cellWidth:58,fontStyle:'bold'},1:{cellWidth:124}}});
@@ -536,7 +536,7 @@ function downloadPdf(req){
  const realizationIdentity=[
   ['Nama kegiatan',req.project_name],['Penanggung jawab',req.person_in_charge],
   ['Tanggal pengajuan',timeLabel(req.created_at)],['Tanggal pencairan / penerbitan kode',fmtDate(latestDate)],
-  ['Metode pencairan',method],['Sumber kas',sourceCashLabel],['Nominal pengajuan',money(requested)],
+  ['Metode pencairan',method],['Disalurkan oleh',sourceCashLabel],['Nominal pengajuan',money(requested)],
   ['Nominal final disetujui',money(finalAmount)],['Nominal realisasi diterbitkan',money(issuedTotal)],
   ['Status terhadap pengajuan',requestComparison],['Status terhadap anggaran final',budgetStatus],
   ['Kelebihan dari anggaran final',money(overFinal)],['Sisa anggaran final',money(remaining)],
@@ -545,7 +545,7 @@ function downloadPdf(req){
  doc.autoTable({startY:44,head:[['IDENTITAS DOKUMEN','KETERANGAN']],body:realizationIdentity,theme:'grid',styles:baseStyles,headStyles,columnStyles:{0:{cellWidth:65,fontStyle:'bold'},1:{cellWidth:117}}});
  let ry=doc.lastAutoTable.finalY+7;
  doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text('RINCIAN KODE REALISASI / INVOICE',14,ry);ry+=3;
- doc.autoTable({startY:ry,head:[['No.','Tanggal','Kode invoice permanen','Sumber kas','Nominal','Status Treasury']],body:issued.map((d,i)=>[i+1,fmtDate(d.disbursement_date),d.document_code||'—',d.cashier_name||'Belum tercatat',money(d.amount),d.status==='linked'?'Sudah dicatat':'Menunggu input manual']),theme:'grid',styles:{fontSize:7,cellPadding:2,overflow:'linebreak',valign:'middle'},headStyles,columnStyles:{0:{cellWidth:8,halign:'center'},1:{cellWidth:22},2:{cellWidth:48},3:{cellWidth:38},4:{cellWidth:28,halign:'right'},5:{cellWidth:38}}});
+ doc.autoTable({startY:ry,head:[['No.','Tanggal','Kode invoice permanen','Disalurkan oleh','Nominal','Status Treasury']],body:issued.map((d,i)=>[i+1,fmtDate(d.disbursement_date),d.document_code||'—',d.cashier_name||'Belum tercatat',money(d.amount),d.status==='linked'?'Sudah dicatat':'Menunggu input manual']),theme:'grid',styles:{fontSize:7,cellPadding:2,overflow:'linebreak',valign:'middle'},headStyles,columnStyles:{0:{cellWidth:8,halign:'center'},1:{cellWidth:22},2:{cellWidth:48},3:{cellWidth:38},4:{cellWidth:28,halign:'right'},5:{cellWidth:38}}});
  ry=doc.lastAutoTable.finalY+5;
  doc.autoTable({startY:ry,head:[['RINGKASAN REALISASI','NOMINAL / STATUS']],body:[['Total nominal kode diterbitkan',money(issuedTotal)],['Anggaran final disetujui',money(finalAmount)],['Kelebihan anggaran final',money(overFinal)],['Sisa anggaran final',money(remaining)],['Status',budgetStatus]],theme:'grid',styles:baseStyles,headStyles,columnStyles:{0:{cellWidth:90,fontStyle:'bold'},1:{cellWidth:92,halign:'right'}}});
  ry=doc.lastAutoTable.finalY+10;
