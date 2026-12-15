@@ -671,7 +671,8 @@ function downloadPdf(req){
  const sourceCashLabel=sourceCashiers.length?sourceCashiers.join(' / '):'Belum tercatat';
  const budgetStatus=issuedTotal>approvedFinal?'MELEBIHI ANGGARAN FINAL':issuedTotal===approvedFinal?'SESUAI ANGGARAN FINAL':'DI BAWAH ANGGARAN FINAL';
  const requestComparison=issuedTotal>requested?'Melebihi pengajuan sebesar '+money(overRequested):issuedTotal===requested?'Sesuai nominal pengajuan':'Di bawah nominal pengajuan';
- const decision='DISETUJUI · BENDAHARA 1 DAN KETUA KELAS';\n  const realizationDecision='DISAHKAN · BENDAHARA';
+ const decision='DISETUJUI · BENDAHARA 1 DAN KETUA KELAS';
+ const realizationDecision='DISAHKAN · BENDAHARA';
  const headStyles={fillColor:[48,56,65],textColor:[255,255,255],fontStyle:'bold'};
  const baseStyles={fontSize:8,cellPadding:2.5,overflow:'linebreak',valign:'middle'};
  const addTitle=(title,subtitle)=>{
@@ -714,7 +715,7 @@ function downloadPdf(req){
   ['Metode pencairan',method],
   ['Nominal diajukan',money(requested)],
   ['Nominal final setelah realisasi',money(realizationTotal)],
-  ['Keputusan akhir',decision],
+  ['Keputusan akhir',realizationDecision],
   ['Disalurkan oleh',sourceCashLabel],
   ['Nominal realisasi sesuai rincian tersimpan',money(realizationTotal)],
   ['Status terhadap pengajuan',requestComparison],
@@ -734,7 +735,7 @@ function downloadPdf(req){
  ry=doc.lastAutoTable.finalY+10;
  if(ry>235){doc.addPage();ry=22}
  doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text('PENGESAHAN DIGITAL',105,ry,{align:'center'});ry+=6;
- doc.autoTable({startY:ry,head:[['BENDAHARA 1','KETUA KELAS']],body:[['E-SIGNATURE CODE\n'+decisions.treasurer.esignature_code+'\nMuhammad Raffi Ramadhan','E-SIGNATURE CODE\n'+decisions.chairman.esignature_code+'\n'+CHAIRMAN_NAME]],theme:'grid',styles:{fontSize:8,cellPadding:5,halign:'center',valign:'middle',minCellHeight:25},headStyles, columnStyles:{0:{cellWidth:91},1:{cellWidth:91}}});
+ doc.autoTable({startY:ry,head:[['BENDAHARA']],body:[['E-SIGNATURE CODE BARU DOKUMEN REALISASI\n'+active.realization_esignature_code+'\nMuhammad Raffi Ramadhan']],theme:'grid',styles:{fontSize:8,cellPadding:5,halign:'center',valign:'middle',minCellHeight:25},headStyles, columnStyles:{0:{cellWidth:182}}});
  doc.save(req.document_number.replaceAll('/','-')+'-PENGAJUAN-DAN-REALISASI-REV-'+String(req.current_revision).padStart(2,'0')+'.pdf');
  status('globalStatus','PDF berisi dua dokumen (Pengajuan Anggaran dan Realisasi Anggaran) berhasil diunduh.');
 }
