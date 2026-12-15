@@ -311,7 +311,7 @@ async function openDetail(id,mode){
   $('approveChairman').onclick=()=>chairmanAction(req.id,'approve');$('rejectChairman').onclick=()=>chairmanAction(req.id,'reject');
  }else if(isTreasurer&&['approved','partially_disbursed'].includes(req.status)){
   const remaining=Math.max(0,Number(req.final_amount)-reservedFor(req));
-  actions.innerHTML=remaining>=0?'<div class="disburse-form"><label>Nominal realisasi anggaran<input id="disburseAmount" type="number" min="1" value="'+(remaining||1)+'"></label><label>Tanggal pencairan<input id="disburseDate" type="date" value="'+today()+'"></label><label>Metode<select id="disburseMethod"><option value="cash" '+(req.disbursement_method==='cash'?'selected':'')+'>Tunai</option><option value="bank" '+(req.disbursement_method==='bank'?'selected':'')+'>Rekening</option></select></label><button class="primary" id="confirmDisbursement">Terbitkan kode pencairan</button><p class="muted small">Nominal realisasi boleh melebihi anggaran final. Selisih akan dicatat sebagai kelebihan anggaran. Kode permanen tidak mengubah saldo Treasury sampai dimasukkan pada transaksi manual.</p></div>':'<p class="muted small">Anggaran sudah dialokasikan. Selesaikan seluruh kode yang masih pending pada transaksi manual Treasury.</p>';
+  actions.innerHTML=reservedFor(req)<Number(req.final_amount)?'<div class="disburse-form"><label>Nominal realisasi anggaran<input id="disburseAmount" type="number" min="1" value="'+(remaining||1)+'"></label><label>Tanggal pencairan<input id="disburseDate" type="date" value="'+today()+'"></label><label>Metode<select id="disburseMethod"><option value="cash" '+(req.disbursement_method==='cash'?'selected':'')+'>Tunai</option><option value="bank" '+(req.disbursement_method==='bank'?'selected':'')+'>Rekening</option></select></label><button class="primary" id="confirmDisbursement">Terbitkan kode pencairan</button><p class="muted small">Nominal realisasi boleh melebihi anggaran final. Selisih akan dicatat sebagai kelebihan anggaran. Kode permanen tidak mengubah saldo Treasury sampai dimasukkan pada transaksi manual.</p></div>':'<p class="muted small">Anggaran sudah dialokasikan. Selesaikan seluruh kode yang masih pending pada transaksi manual Treasury.</p>';
   $('confirmDisbursement').dataset.requestId=req.id;
  }
  if(finalPdfReady(req)){
@@ -393,7 +393,7 @@ async function disburse(id){
  const date=$('disburseDate')?.value||'';
  const method=$('disburseMethod')?.value||'';
  const already=paidFor(req);
- const remaining=Number(req.final_amount||0)-already;
+ const remaining=Math.max(0,Number(req.final_amount||0)-reservedFor(req));
  if(!Number.isSafeInteger(amount)||amount<=0){status('globalStatus','Masukkan nominal realisasi berupa angka rupiah bulat yang valid.');return}
  
  if(!date){status('globalStatus','Pilih tanggal realisasi terlebih dahulu.');return}
