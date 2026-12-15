@@ -442,7 +442,7 @@ async function disburse(id){
  btn.dataset.idempotencyKey=idempotencyKey;
  try{sessionStorage.setItem(idemStorageKey,idempotencyKey)}catch(_){}
  try{
-  const {data,error}=await sb.rpc('budget_disburse',{
+  const {data,error}=await sb.rpc('budget_replace_pending_disbursement',{
    p_request_id:id,p_amount:amount,p_disbursement_date:date,
    p_disbursement_method:method,p_cashier_name:cashierName,p_notes:'Kode pencairan diterbitkan melalui PDA',
    p_idempotency_key:idempotencyKey
@@ -539,20 +539,21 @@ function downloadPdf(req){
  const doc=new jsPDF({unit:'mm',format:'a4'});
  if(typeof doc.autoTable!=='function'){status('globalStatus','Komponen tabel PDF belum siap. Muat ulang halaman.');return}
  const allRows=items.filter(x=>x.request_id===req.id);
- const applicationRows=allRows.filter(x=>Number(x.revision_number)===0).sort((a,b)=>a.line_no-b.line_no);
+ const applicationRows=allRows.filter(x=>Number(x.revision_number)===Number(decisions.treasurer.revision_number)).sort((a,b)=>a.line_no-b.line_no);
  const savedRealizationRows=realizationItems.filter(x=>x.request_id===req.id).sort((a,b)=>a.line_no-b.line_no);
  const realizationRows=savedRealizationRows.length?savedRealizationRows:currentItems(req);
  const issued=disbursements.filter(d=>d.request_id===req.id&&d.status!=='cancelled').sort((a,b)=>String(a.disbursement_date).localeCompare(String(b.disbursement_date)));
  const issuedTotal=issued.reduce((n,d)=>n+Number(d.amount||0),0);
  const requested=Number(req.requested_amount||0),finalAmount=Number(req.final_amount||0);
- const overFinal=Math.max(0,issuedTotal-finalAmount),overRequested=Math.max(0,issuedTotal-requested);
- const remaining=Math.max(0,finalAmount-issuedTotal);
+ const approvedFinal=applicationRows.reduce((n,x)=>n+Number(x.subtotal||0),0)||finalAmount;
+ const overFinal=Math.max(0,issuedTotal-approvedFinal),overRequested=Math.max(0,issuedTotal-requested);
+ const remaining=Math.max(0,approvedFinal-issuedTotal);
  const latestDate=issued.length?issued[issued.length-1].disbursement_date:null;
  const fmtDate=v=>v?dateLabel(v):'—';
  const method=req.disbursement_method==='bank'?'Rekening':'Tunai';
  const sourceCashiers=[...new Set(issued.map(d=>d.cashier_name).filter(Boolean))];
  const sourceCashLabel=sourceCashiers.length?sourceCashiers.join(' / '):'Belum tercatat';
- const budgetStatus=issuedTotal>finalAmount?'OVERBUDGET':issuedTotal===finalAmount?'SESUAI ANGGARAN FINAL':'DI BAWAH ANGGARAN FINAL';
+ const budgetStatus=issuedTotal>approvedFinal?'MELEBIHI ANGGARAN FINAL':issuedTotal===approvedFinal?'SESUAI ANGGARAN FINAL':'DI BAWAH ANGGARAN FINAL';
  const requestComparison=issuedTotal>requested?'Melebihi pengajuan sebesar '+money(overRequested):issuedTotal===requested?'Sesuai nominal pengajuan':'Di bawah nominal pengajuan';
  const decision=req.status==='disbursed'?'DISETUJUI · REALISASI SELESAI':req.status==='partially_disbursed'?'DISETUJUI · REALISASI SEBAGIAN':'DISETUJUI · KODE REALISASI DITERBITKAN';
  const headStyles={fillColor:[48,56,65],textColor:[255,255,255],fontStyle:'bold'};
@@ -573,7 +574,7 @@ function downloadPdf(req){
   ['Tanggal pencairan',fmtDate(req.disbursement_date)],
   ['Metode pencairan',method],
   ['Nominal diajukan',money(requested)],
-  ['Nominal final',money(finalAmount)],
+  ['Nominal final disetujui',money(approvedFinal)],
   ['Keputusan akhir',decision],
   ['Disalurkan oleh',sourceCashLabel]
  ];
@@ -593,13 +594,13 @@ function downloadPdf(req){
   ['Tanggal pencairan',fmtDate(latestDate)],
   ['Metode pencairan',method],
   ['Nominal diajukan',money(requested)],
-  ['Nominal final',money(finalAmount)],
+  ['Nominal final setelah realisasi',money(finalAmount)],
   ['Keputusan akhir',decision],
   ['Disalurkan oleh',sourceCashLabel],
   ['Nominal realisasi diterbitkan',money(issuedTotal)],
   ['Status terhadap pengajuan',requestComparison],
   ['Status terhadap anggaran final',budgetStatus],
-  ['Kelebihan dari anggaran final',money(overFinal)],
+  ['Kelebihan anggaran final',money(overFinal)],
   ['Sisa anggaran final',money(remaining)]
  ];
  doc.autoTable({startY:44,head:[['IDENTITAS DOKUMEN','KETERANGAN']],body:realizationIdentity,theme:'grid',styles:baseStyles,headStyles,columnStyles:{0:{cellWidth:65,fontStyle:'bold'},1:{cellWidth:117}}});
@@ -610,16 +611,11 @@ function downloadPdf(req){
  doc.text('RINCIAN KODE REALISASI / INVOICE',14,ry);ry+=3;
  doc.autoTable({startY:ry,head:[['No.','Tanggal','Kode invoice permanen','Disalurkan oleh','Nominal','Status Treasury']],body:issued.map((d,i)=>[i+1,fmtDate(d.disbursement_date),d.document_code||'—',d.cashier_name||'Belum tercatat',money(d.amount),d.status==='linked'?'Sudah dicatat':'Menunggu input manual']),theme:'grid',styles:{fontSize:7,cellPadding:2,overflow:'linebreak',valign:'middle'},headStyles,columnStyles:{0:{cellWidth:8,halign:'center'},1:{cellWidth:22},2:{cellWidth:48},3:{cellWidth:38},4:{cellWidth:28,halign:'right'},5:{cellWidth:38}}});
  ry=doc.lastAutoTable.finalY+5;
- doc.autoTable({startY:ry,head:[['RINGKASAN REALISASI','NOMINAL / STATUS']],body:[['Total nominal kode diterbitkan',money(issuedTotal)],['Anggaran final disetujui',money(finalAmount)],['Kelebihan anggaran final',money(overFinal)],['Sisa anggaran final',money(remaining)],['Status',budgetStatus]],theme:'grid',styles:baseStyles,headStyles,columnStyles:{0:{cellWidth:90,fontStyle:'bold'},1:{cellWidth:92,halign:'right'}}});
+ doc.autoTable({startY:ry,head:[['RINGKASAN REALISASI','NOMINAL / STATUS']],body:[['Total nominal kode diterbitkan',money(issuedTotal)],['Anggaran final disetujui',money(approvedFinal)],['Nominal final setelah realisasi',money(finalAmount)],['Kelebihan anggaran final',money(overFinal)],['Sisa anggaran final',money(remaining)],['Status',budgetStatus]],theme:'grid',styles:baseStyles,headStyles,columnStyles:{0:{cellWidth:90,fontStyle:'bold'},1:{cellWidth:92,halign:'right'}}});
  ry=doc.lastAutoTable.finalY+10;
  if(ry>235){doc.addPage();ry=22}
  doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text('PENGESAHAN DIGITAL',105,ry,{align:'center'});ry+=6;
- doc.setDrawColor(90);doc.roundedRect(55,ry,100,43,2,2,'S');
- doc.setFont('helvetica','bold');doc.setFontSize(9);doc.text('BENDAHARA 1',105,ry+7,{align:'center'});
- doc.setFont('helvetica','normal');doc.setFontSize(7);doc.text('E-SIGNATURE CODE',105,ry+15,{align:'center'});
- doc.setFont('helvetica','bold');doc.setFontSize(9);doc.text(decisions.treasurer.esignature_code,105,ry+23,{align:'center'});
- doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text('Muhammad Raffi Ramadhan',105,ry+34,{align:'center'});
- doc.setFontSize(7);doc.text('Ditandatangani secara elektronik oleh Bendahara 1',105,ry+39,{align:'center'});
+ doc.autoTable({startY:ry,head:[['BENDAHARA 1','KETUA KELAS']],body:[['E-SIGNATURE CODE\\n'+decisions.treasurer.esignature_code+'\\nMuhammad Raffi Ramadhan','E-SIGNATURE CODE\\n'+decisions.chairman.esignature_code+'\\nKetua Kelas']],theme:'grid',styles:{fontSize:8,cellPadding:5,halign:'center',valign:'middle',minCellHeight:25},headStyles, columnStyles:{0:{cellWidth:91},1:{cellWidth:91}}});
  doc.save(req.document_number.replaceAll('/','-')+'-PENGAJUAN-DAN-REALISASI-REV-'+String(req.current_revision).padStart(2,'0')+'.pdf');
  status('globalStatus','PDF berisi dua dokumen (Pengajuan Anggaran dan Realisasi Anggaran) berhasil diunduh.');
 }
