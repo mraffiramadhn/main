@@ -566,9 +566,15 @@ function downloadPdf(req){
  // DOKUMEN 1 — PENGAJUAN ANGGARAN
  addTitle('DOKUMEN PENGAJUAN ANGGARAN','DOKUMEN 1 DARI 2');
  const applicationIdentity=[
-  ['Nama kegiatan',req.project_name],['Penanggung jawab',req.person_in_charge],
-  ['Tanggal pengajuan',timeLabel(req.created_at)],['Disalurkan oleh',sourceCashLabel],['Nominal diajukan',money(requested)],
-  ['Nominal final disetujui',money(finalAmount)],['Keputusan akhir',decision]
+  ['Nama kegiatan',req.project_name],
+  ['Penanggung jawab',req.person_in_charge],
+  ['Tanggal pengajuan',timeLabel(req.created_at)],
+  ['Tanggal pencairan',fmtDate(req.disbursement_date)],
+  ['Metode pencairan',method],
+  ['Nominal diajukan',money(requested)],
+  ['Nominal final',money(finalAmount)],
+  ['Keputusan akhir',decision],
+  ['Disalurkan oleh',sourceCashLabel]
  ];
  doc.autoTable({startY:44,head:[['IDENTITAS DOKUMEN','KETERANGAN']],body:applicationIdentity,theme:'grid',styles:baseStyles,headStyles,columnStyles:{0:{cellWidth:58,fontStyle:'bold'},1:{cellWidth:124}}});
  let y=doc.lastAutoTable.finalY+8;
@@ -580,13 +586,20 @@ function downloadPdf(req){
  doc.addPage();
  addTitle('DOKUMEN REALISASI ANGGARAN','DOKUMEN 2 DARI 2 · DITERBITKAN OLEH BENDAHARA 1');
  const realizationIdentity=[
-  ['Nama kegiatan',req.project_name],['Penanggung jawab',req.person_in_charge],
-  ['Tanggal pengajuan',timeLabel(req.created_at)],['Tanggal pencairan / penerbitan kode',fmtDate(latestDate)],
-  ['Metode pencairan',method],['Disalurkan oleh',sourceCashLabel],['Nominal pengajuan',money(requested)],
-  ['Nominal final disetujui',money(finalAmount)],['Nominal realisasi diterbitkan',money(issuedTotal)],
-  ['Status terhadap pengajuan',requestComparison],['Status terhadap anggaran final',budgetStatus],
-  ['Kelebihan dari anggaran final',money(overFinal)],['Sisa anggaran final',money(remaining)],
-  ['Keputusan akhir',decision]
+  ['Nama kegiatan',req.project_name],
+  ['Penanggung jawab',req.person_in_charge],
+  ['Tanggal pengajuan',timeLabel(req.created_at)],
+  ['Tanggal pencairan',fmtDate(latestDate)],
+  ['Metode pencairan',method],
+  ['Nominal diajukan',money(requested)],
+  ['Nominal final',money(finalAmount)],
+  ['Keputusan akhir',decision],
+  ['Disalurkan oleh',sourceCashLabel],
+  ['Nominal realisasi diterbitkan',money(issuedTotal)],
+  ['Status terhadap pengajuan',requestComparison],
+  ['Status terhadap anggaran final',budgetStatus],
+  ['Kelebihan dari anggaran final',money(overFinal)],
+  ['Sisa anggaran final',money(remaining)]
  ];
  doc.autoTable({startY:44,head:[['IDENTITAS DOKUMEN','KETERANGAN']],body:realizationIdentity,theme:'grid',styles:baseStyles,headStyles,columnStyles:{0:{cellWidth:65,fontStyle:'bold'},1:{cellWidth:117}}});
  let ry=doc.lastAutoTable.finalY+7;
