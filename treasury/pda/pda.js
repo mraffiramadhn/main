@@ -77,7 +77,7 @@ const timeLabel=v=>v?new Date(v).toLocaleString('id-ID'):'—';
 const statusLabels={draft:'Draft',submitted:'Menunggu Bendahara',treasurer_review:'Diperiksa Bendahara',applicant_revision_review:'Menunggu respons pemohon',chairman_review:'Menunggu Ketua',approved:'Disetujui · menunggu realisasi',rejected:'Ditolak',revision_rejected:'Revisi ditolak pemohon',cancelled:'Dibatalkan',partially_disbursed:'Sebagian direalisasikan',disbursed:'Sudah direalisasikan'};
 const statusClass=s=>['approved','disbursed'].includes(s)?'good':['rejected','revision_rejected','cancelled'].includes(s)?'bad':'wait';
 let currentUser=null,treasuryRole=null,budgetRole=null,isTreasurer=false,isChairman=false,isSuperadmin=false;
-let requests=[],items=[],approvals=[],disbursements=[],documents=[],auditRows=[],activeRequest=null,guardTimer=null,guardBusy=false;
+let requests=[],items=[],realizationItems=[],approvals=[],disbursements=[],documents=[],auditRows=[],activeRequest=null,guardTimer=null,guardBusy=false;
 const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Jakarta'});
 function showLogin(message){$('loginCard').hidden=false;$('appShell').hidden=true;if(message)status('loginStatus',message)}
 function showApp(){ $('loginCard').hidden=true;$('appShell').hidden=false }
@@ -158,7 +158,7 @@ async function loadData(){
  if(error)throw error;
  requests=data||[];
  const ids=requests.map(r=>r.id);
- items=[];approvals=[];disbursements=[];documents=[];auditRows=[];
+ items=[];realizationItems=[];approvals=[];disbursements=[];documents=[];auditRows=[];
  if(ids.length){
   const [i,a,d,docs]=await Promise.all([
    sb.from('budget_request_items').select('*').in('request_id',ids).order('revision_number').order('line_no'),
@@ -239,7 +239,7 @@ function sumItems(rows){return rows.reduce((n,x)=>n+Math.round(x.quantity*x.unit
 function updateFormTotal(containerId='requestItems'){
  const rows=readItems(containerId),sum=sumItems(rows);
  if(containerId==='requestItems')$('requestTotal').textContent=money(sum);
- const total=$('revisionTotal');if(total&&containerId==='revisionItems')total.textContent=money(sum);
+ const total=$('revisionTotal');if(total&&containerId==='revisionItems')total.textContent=money(sum);\n const realizationTotal=$('realizationTotal');if(realizationTotal&&containerId==='realizationItemsEditor')realizationTotal.textContent=money(sum);
 }
 function showPage(name){
  const nav=document.querySelector('.pda-nav');
@@ -434,6 +434,24 @@ async function disburse(id){
  }finally{
   if(document.body.contains(btn)){btn.disabled=false;btn.textContent=originalLabel}
  }
+}
+async function saveRealizationItems(requestId){
+ const rows=readItems('realizationItemsEditor');
+ if(!rows.length){status('globalStatus','Tambahkan minimal satu rincian pembelian realisasi yang valid.');return}
+ if(rows.length>30){status('globalStatus','Maksimal 30 rincian realisasi.');return}
+ const total=sumItems(rows);
+ if(!Number.isSafeInteger(total)||total<=0){status('globalStatus','Total rincian realisasi harus berupa nominal rupiah bulat lebih dari nol.');return}
+ const button=$('saveRealizationItems');if(button){button.disabled=true;button.textContent='Menyimpan…'}
+ try{
+  const {data,error}=await sb.rpc('budget_save_realization_items',{p_request_id:requestId,p_items:rows});
+  if(error)throw error;
+  if(!data?.ok)throw new Error(data?.message||'Server tidak mengonfirmasi penyimpanan.');
+  status('globalStatus','Rincian pembelian untuk Dokumen Realisasi berhasil disimpan. Pengajuan awal tetap tidak berubah.');
+  await loadData();openDetail(requestId,'disbursement');
+ }catch(e){
+  status('globalStatus','Gagal menyimpan rincian realisasi: '+(e?.message||String(e)));
+  alert('Rincian realisasi gagal disimpan.\\n\\n'+(e?.message||String(e)));
+ }finally{if(button&&document.body.contains(button)){button.disabled=false;button.textContent='Simpan rincian realisasi'}}
 }
 async function createRequest(e){
  e.preventDefault();
