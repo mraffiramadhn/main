@@ -387,7 +387,7 @@ async function chairmanAction(id,decision){
  }catch(e){
   const message=e?.message||e?.details||e?.hint||String(e);
   status('globalStatus','Gagal memproses keputusan Ketua Kelas: '+message);
-  alert('Keputusan Ketua Kelas gagal.\\n\\n'+message);
+  alert('Keputusan Ketua Kelas gagal.\n\n'+message);
  }finally{
   if(button&&document.body.contains(button)){button.disabled=false;button.textContent=originalLabel}
  }
@@ -457,7 +457,7 @@ async function disburse(id){
   const message=e?.message||e?.details||e?.hint||String(e);
   status('globalStatus','Penerbitan kode gagal: '+message);
   console.error('PDA invoice issuance failed',e);
-  alert('Penerbitan kode gagal.\\n\\n'+message);
+  alert('Penerbitan kode gagal.\n\n'+message);
  }finally{
   if(document.body.contains(btn)){btn.disabled=false;btn.textContent=originalLabel}
  }
@@ -477,7 +477,7 @@ async function saveRealizationItems(requestId){
   await loadData();openDetail(requestId,'disbursement');
  }catch(e){
   status('globalStatus','Gagal menyimpan rincian realisasi: '+(e?.message||String(e)));
-  alert('Rincian realisasi gagal disimpan.\\n\\n'+(e?.message||String(e)));
+  alert('Rincian realisasi gagal disimpan.\n\n'+(e?.message||String(e)));
  }finally{if(button&&document.body.contains(button)){button.disabled=false;button.textContent='Simpan rincian realisasi'}}
 }
 async function createRequest(e){
@@ -615,7 +615,7 @@ function downloadPdf(req){
  ry=doc.lastAutoTable.finalY+10;
  if(ry>235){doc.addPage();ry=22}
  doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text('PENGESAHAN DIGITAL',105,ry,{align:'center'});ry+=6;
- doc.autoTable({startY:ry,head:[['BENDAHARA 1','KETUA KELAS']],body:[['E-SIGNATURE CODE\\n'+decisions.treasurer.esignature_code+'\\nMuhammad Raffi Ramadhan','E-SIGNATURE CODE\\n'+decisions.chairman.esignature_code+'\\nKetua Kelas']],theme:'grid',styles:{fontSize:8,cellPadding:5,halign:'center',valign:'middle',minCellHeight:25},headStyles, columnStyles:{0:{cellWidth:91},1:{cellWidth:91}}});
+ doc.autoTable({startY:ry,head:[['BENDAHARA 1','KETUA KELAS']],body:[['E-SIGNATURE CODE\n'+decisions.treasurer.esignature_code+'\nMuhammad Raffi Ramadhan','E-SIGNATURE CODE\n'+decisions.chairman.esignature_code+'\nKetua Kelas']],theme:'grid',styles:{fontSize:8,cellPadding:5,halign:'center',valign:'middle',minCellHeight:25},headStyles, columnStyles:{0:{cellWidth:91},1:{cellWidth:91}}});
  doc.save(req.document_number.replaceAll('/','-')+'-PENGAJUAN-DAN-REALISASI-REV-'+String(req.current_revision).padStart(2,'0')+'.pdf');
  status('globalStatus','PDF berisi dua dokumen (Pengajuan Anggaran dan Realisasi Anggaran) berhasil diunduh.');
 }
