@@ -404,8 +404,12 @@ async function disburse(id){
  const originalLabel=btn.textContent;
  btn.disabled=true;btn.textContent='Menerbitkan kode…';
  status('globalStatus','Menerbitkan kode dokumen permanen…');
- const idempotencyKey=btn.dataset.idempotencyKey||crypto.randomUUID();
+ const idemStorageKey='pda-disbursement:'+id+':'+amount+':'+date+':'+method;
+ let idempotencyKey=btn.dataset.idempotencyKey||'';
+ try{idempotencyKey=idempotencyKey||sessionStorage.getItem(idemStorageKey)||''}catch(_){}
+ if(!idempotencyKey)idempotencyKey=crypto.randomUUID();
  btn.dataset.idempotencyKey=idempotencyKey;
+ try{sessionStorage.setItem(idemStorageKey,idempotencyKey)}catch(_){}
  try{
   const {data,error}=await sb.rpc('budget_disburse',{
    p_request_id:id,p_amount:amount,p_disbursement_date:date,
@@ -414,6 +418,7 @@ async function disburse(id){
   });
   if(error)throw error;
   if(!data?.ok||!data?.document_code)throw new Error(data?.message||'Server tidak mengembalikan kode dokumen.');
+  try{sessionStorage.removeItem(idemStorageKey)}catch(_){}
   status('globalStatus',(data.duplicate?'Kode pencairan sebelumnya ditemukan: ':'Kode pencairan permanen berhasil diterbitkan: ')+data.document_code);
   await loadData();
   openDetail(id,'disbursement');
