@@ -321,7 +321,7 @@ async function openDetail(id,mode){
  detailCell('Revisi aktif','REV-'+String(req.current_revision).padStart(2,'0'))+
  '</div><h3>Rincian penggunaan yang disetujui</h3>'+itemTable(rows);
  if(canEdit){
-  html+='<h3>Rincian nota transaksi / realisasi</h3><p class="muted small">Masukkan rincian persis sesuai nota transaksi. Rincian ini terpisah dari pengajuan final dan masih dapat diperbaiki sampai realisasi difinalisasi.</p><div id="realizationItemsEditor" class="item-editor"></div><div class="total-row"><span>Total nota sementara</span><strong id="realizationTotal">'+money(sumItems(existingRealization))+'</strong></div><p id="realizationComparison" class="status" aria-live="polite"></p><button id="addRealizationItem" type="button">＋ Tambah rincian nota</button>';
+  html+='<h3>Rincian nota transaksi / realisasi</h3><p class="muted small">Kode realisasi sudah aktif. Buka halaman khusus untuk memasukkan rincian sesuai nota transaksi.</p><button id="openRealizationPage" type="button" class="primary">Buka halaman rincian nota</button>';
  }
  html+='<h3>Persetujuan final</h3>';
  html+=reqApprovals.length?'<div class="audit-list">'+reqApprovals.map(a=>'<div class="audit-item"><strong>'+esc(a.approval_stage==='treasurer'?'Bendahara 1':'Ketua Kelas')+' · '+esc(a.decision==='approved'?'Disetujui':'Ditolak')+'</strong><br>'+esc(a.approval_number)+(a.esignature_code?'<br><strong>E-Signature Code: '+esc(a.esignature_code)+'</strong>':'')+'<br>'+timeLabel(a.decided_at)+'<br>'+esc(a.notes||'—')+'</div>').join('')+'</div>':empty('Belum ada keputusan persetujuan.');
@@ -360,13 +360,9 @@ async function openDetail(id,mode){
   actions.innerHTML='<div class="disburse-form"><p class="muted small">Dokumen pengajuan dan e-signature tetap final. Kode baru hanya membuka tahap pencatatan nota; nominal awal '+money(req.final_amount)+' bersifat sementara dan belum dianggap sebagai realisasi.</p><label>Tanggal transaksi sesuai nota<input id="disburseDate" type="date" value="'+today()+'"></label><label>Metode pencairan<input type="text" value="'+(req.disbursement_method==='bank'?'Rekening':'Tunai')+'" readonly></label><label>Disalurkan oleh<select id="disburseCashier" required><option value="">Pilih bendahara</option><option value="Muhammad Raffi Ramadhan">Bendahara 1 — Muhammad Raffi Ramadhan</option><option value="Kinandra Radianty Maharani">Bendahara 2 — Kinandra Radianty Maharani</option></select></label><button class="primary" id="confirmDisbursement" type="button">Terbitkan kode realisasi baru</button></div>';
   $('confirmDisbursement').dataset.requestId=req.id;
  }else if(canEdit){
-  const editor=$('realizationItemsEditor');
-  (existingRealization.length?existingRealization:rows).forEach(x=>addItemRow('realizationItemsEditor',x));
-  $('addRealizationItem').onclick=()=>addItemRow('realizationItemsEditor');
-  actions.innerHTML='<button class="primary" id="saveRealizationItems" type="button">Simpan rincian nota</button><button class="primary" id="finalizeRealization" type="button">Hitung &amp; kunci realisasi final</button><p class="muted small">Setelah finalisasi, rincian dan nominal tidak dapat diubah. PDF baru tersedia sesudah hasil final cocok dengan rincian nota.</p>';
-  $('saveRealizationItems').addEventListener('click',()=>saveRealizationItems(req.id));
-  $('finalizeRealization').addEventListener('click',()=>finalizeRealization(req.id));
-  updateFormTotal('realizationItemsEditor');
+  actions.innerHTML='<button class="primary" id="openRealizationPageAction" type="button">Buka halaman rincian nota</button><p class="muted small">Rincian nota disunting pada halaman terpisah dan tidak mengubah dokumen pengajuan final.</p>';
+  $('openRealizationPageAction').onclick=()=>openRealizationPage(req.id);
+  $('openRealizationPage')?.addEventListener('click',()=>openRealizationPage(req.id));
  }else if(active?.status==='pending'&&active.realization_finalized_at){
   actions.innerHTML='<p class="muted small">Realisasi sudah difinalisasi dan dikunci. Nominal final: '+money(active.amount)+'.</p>';
  }else if(active?.status==='linked'){
@@ -484,7 +480,7 @@ async function disburse(id){
   try{sessionStorage.removeItem(idemStorageKey)}catch(_){}
   status('globalStatus','Kode realisasi baru berhasil diterbitkan: '+data.document_code+'. Nominal '+money(data.amount)+' masih sementara; rincian nota dapat dimasukkan sekarang.');
   await loadData();
-  openDetail(id,'disbursement');
+  openRealizationPage(id);
  }catch(e){
   const message=e?.message||e?.details||e?.hint||String(e);
   status('globalStatus','Penerbitan kode realisasi gagal: '+message);
@@ -493,6 +489,45 @@ async function disburse(id){
  }finally{
   if(document.body.contains(btn)){btn.disabled=false;btn.textContent=originalLabel}
  }
+}
+function openRealizationPage(requestId){
+ const req=requests.find(r=>r.id===requestId);
+ if(!req){status('globalStatus','Pengajuan tidak ditemukan.');return}
+ const active=activeDisbursement(req);
+ if(!isTreasurer||!active||active.status!=='pending'||active.is_provisional!==true||active.realization_finalized_at){
+  status('globalStatus','Halaman nota hanya tersedia untuk kode realisasi aktif yang belum difinalisasi.');
+  return;
+ }
+ const saved=realizationItems.filter(x=>x.request_id===requestId).sort((a,b)=>a.line_no-b.line_no);
+ $('realizationPageTitle').textContent='Rincian nota transaksi';
+ $('realizationPageNumber').textContent=req.document_number+' · '+active.document_code;
+ $('realizationPageContent').innerHTML=
+  '<div class="detail-grid">'+
+  detailCell('Nama kegiatan',esc(req.project_name))+
+  detailCell('Penanggung jawab',esc(req.person_in_charge))+
+  detailCell('Anggaran final disetujui',money(req.final_amount))+
+  detailCell('Kode realisasi',esc(active.document_code))+
+  detailCell('Disalurkan oleh',esc(active.cashier_name||'—'))+
+  detailCell('Tanggal transaksi',dateLabel(active.disbursement_date))+
+  '</div><h3>Masukkan rincian sesuai nota transaksi</h3>'+
+  '<p class="muted small">Data di bawah ini akan menjadi rincian Dokumen Realisasi Anggaran. Data ini terpisah dari dokumen pengajuan yang telah disetujui dan ditandatangani. Periksa kembali nama barang, volume, satuan, dan harga berdasarkan nota asli.</p>'+
+  '<div id="realizationItemsEditor" class="item-editor"></div>'+
+  '<div class="total-row"><span>Total nota sementara</span><strong id="realizationTotal">'+money(sumItems(saved))+'</strong></div>'+
+  '<p id="realizationComparison" class="status" aria-live="polite"></p>'+
+  '<div class="detail-actions"><button id="addRealizationItem" type="button">＋ Tambah rincian nota</button></div>';
+ const actions=$('realizationPageActions');
+ actions.innerHTML='<button class="primary" id="saveRealizationItems" type="button">Simpan rincian nota</button>'+
+  '<button class="primary" id="finalizeRealization" type="button">Hitung &amp; kunci realisasi final</button>'+
+  '<p class="muted small">Simpan dulu perubahan nota. Setelah finalisasi, rincian dan nominal akan dikunci permanen dan menjadi dasar PDF realisasi.</p>';
+ (saved.length?saved:[]).forEach(x=>addItemRow('realizationItemsEditor',x));
+ if(!saved.length)addItemRow('realizationItemsEditor',{description:'',quantity:1,unit:'pcs',unit_price:0});
+ $('addRealizationItem').onclick=()=>addItemRow('realizationItemsEditor');
+ $('saveRealizationItems').onclick=()=>saveRealizationItems(requestId);
+ $('finalizeRealization').onclick=()=>finalizeRealization(requestId);
+ showPage('realization');
+ $('realizationPage').hidden=false;
+ $('realizationPage').scrollIntoView({behavior:'smooth',block:'start'});
+ updateFormTotal('realizationItemsEditor');
 }
 async function saveRealizationItems(requestId){
  const rows=readItems('realizationItemsEditor');
@@ -506,7 +541,7 @@ async function saveRealizationItems(requestId){
   if(error)throw error;
   if(!data?.ok)throw new Error(data?.message||'Server tidak mengonfirmasi penyimpanan rincian nota.');
   status('globalStatus','Rincian nota berhasil disimpan. Total sementara: '+money(data.total)+'. Pengajuan dan e-signature final tetap tidak berubah.');
-  await loadData();openDetail(requestId,'disbursement');
+  await loadData();openRealizationPage(requestId);
  }catch(e){
   status('globalStatus','Gagal menyimpan rincian nota: '+(e?.message||String(e)));
   alert('Rincian nota gagal disimpan.\\n\\n'+(e?.message||String(e)));
