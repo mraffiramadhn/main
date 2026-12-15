@@ -1,6 +1,7 @@
 (async()=>{
 'use strict';
 const $=id=>document.getElementById(id);
+const setHidden=(id,value)=>{const el=$(id);if(el)el.hidden=!!value;};
 const status=(id,msg)=>{const el=$(id);if(el)el.textContent=msg||''};
 // Delegasi event dipasang sebelum proses bootstrap asinkron agar tombol tetap terhubung.
 document.addEventListener('click',event=>{
@@ -105,8 +106,8 @@ function requestStatusLabel(req){
 let currentUser=null,treasuryRole=null,budgetRole=null,isTreasurer=false,isChairman=false,isSuperadmin=false;
 let requests=[],items=[],realizationItems=[],approvals=[],disbursements=[],documents=[],auditRows=[],activeRequest=null,guardTimer=null,guardBusy=false;
 const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Jakarta'});
-function showLogin(message){$('loginCard').hidden=false;$('appShell').hidden=true;if(message)status('loginStatus',message)}
-function showApp(){ $('loginCard').hidden=true;$('appShell').hidden=false }
+function showLogin(message){setHidden('loginCard',false);setHidden('appShell',true);if(message)status('loginStatus',message)}
+function showApp(){setHidden('loginCard',true);setHidden('appShell',false)}
 function setRoleUI(){
  const label=isSuperadmin?'Bendahara 1 · Superadmin':isTreasurer?'Bendahara 1':isChairman?'Ketua Kelas':'Pemohon';
  $('roleLabel').textContent=label;
@@ -385,7 +386,7 @@ async function openDetail(id,mode){
   try{await navigator.clipboard.writeText(code);b.textContent='Kode berhasil disalin';status('globalStatus','Kode dokumen '+code+' berhasil disalin.')}
   catch(e){status('globalStatus','Clipboard tidak tersedia. Salin kode secara manual: '+code);}
  });
- $('detailPanel').hidden=false;$('detailPanel').scrollIntoView({behavior:'smooth',block:'start'});
+ const detailPanel=$('detailPanel');if(detailPanel){detailPanel.hidden=false;detailPanel.scrollIntoView({behavior:'smooth',block:'start'});}
 }
 async function treasurerAction(id,action){
  const button=$(action==='approve'?'approveTreasurer':action==='revise'?'reviseTreasurer':'rejectTreasurer');
@@ -754,8 +755,7 @@ const originalRenderAll=renderAll;
 renderAll=function(){originalRenderAll();renderArchive()};
 function updatePaymentFields(){
  const bank=$('disbursementMethod').value==='bank';
- const panel=$('paymentDetails');
- panel.hidden=!bank;
+ setHidden('paymentDetails',!bank);
  // Kolom rekening wajib hanya untuk metode transfer. Field yang tersembunyi
  // tetap ikut validasi HTML jika atribut required tidak dilepas.
  $('accountProviderType').required=bank;
@@ -764,7 +764,7 @@ function updatePaymentFields(){
  $('accountHolder').required=bank;
  if(!bank){
   $('accountProviderOther').required=false;
-  $('accountProviderOtherWrap').hidden=true;
+  setHidden('accountProviderOtherWrap',true);
   return;
  }
  const type=$('accountProviderType').value,provider=$('accountProvider').value;
@@ -774,7 +774,7 @@ function updatePaymentFields(){
  if(options.some(x=>x[0]===provider))$('accountProvider').value=provider;
  const isOther=$('accountProvider').value==='other';
  $('accountProviderOther').required=isOther;
- $('accountProviderOtherWrap').hidden=!isOther;
+ setHidden('accountProviderOtherWrap',!isOther);
  $('accountProviderOtherLabel').textContent=type==='bank'?'Ketik Nama Bank':'Ketik Nama E-Wallet';
 }
 function initItems(){if(!$('requestItems').children.length)addItemRow()}
@@ -784,7 +784,7 @@ $('loginPassword').addEventListener('keydown',e=>{if(e.key==='Enter')login()});
 $('addRequestItem').onclick=()=>addItemRow();
 $('refreshButton').onclick=()=>loadData().catch(e=>status('globalStatus','Gagal memuat data: '+e.message));
 $('logoutButton').onclick=()=>logoutLocal('Kamu sudah keluar dari PDA.');
-$('closeDetail').onclick=()=>{$('detailPanel').hidden=true;activeRequest=null};
+const closeDetailButton=$('closeDetail');if(closeDetailButton)closeDetailButton.onclick=()=>{setHidden('detailPanel',true);activeRequest=null};
 document.querySelectorAll('.pda-nav button[data-page]').forEach(button=>{
   button.addEventListener('click',event=>{
    event.preventDefault();
