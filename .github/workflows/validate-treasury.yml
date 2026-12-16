@@ -24,7 +24,7 @@ jobs:
           out.mkdir(exist_ok=True)
           for source in paths:
               html=Path(source).read_text()
-              scripts=re.findall(r'<script\\b[^>]*>(.*?)</script>', html, flags=re.I|re.S)
+              scripts=re.findall(r'<script[^>]*>(.*?)</script>', html, flags=re.I|re.S)
               prefix=source.replace('/','-').replace('.html','')
               for i,script in enumerate(scripts):
                   (out/f'{prefix}-{i}.js').write_text(script)
