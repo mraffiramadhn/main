@@ -49,13 +49,13 @@ html[data-theme="dark"] .export-btn{background:#895451;border-color:#A66C68;colo
 <body class="treasury-branch"><main class="wrap">
 <header class="top"><div><div class="eyebrow">Treasury · Financial statement</div><h1>📊 Laporan Saldo Harian</h1><div class="muted">Kas Kelas X-1 · Ringkasan debit, kredit, dan saldo harian</div></div><div class="header-actions"><span class="pill" id="status">Menghubungkan…</span><button class="export-btn" id="exportPdf" type="button" disabled>↓ Ekspor PDF</button><a href="/treasury/">← Kembali ke Treasury</a><button class="theme-toggle" id="themeToggle" type="button" aria-label="Ganti tema" aria-pressed="true"><span id="themeIcon" aria-hidden="true">☀</span></button></div></header>
 <section class="stats">
-<div class="stat"><div class="label">SALDO AKHIR TERBARU</div><div class="value" id="latestBalance">—</div></div>
+<div class="stat"><div class="label">SALDO AKHIR · MUTASI TREASURY</div><div class="value" id="latestBalance">—</div></div>
 <div class="stat"><div class="label">TOTAL DEBIT · PEMASUKAN</div><div class="value debit" id="totalDebit">—</div></div>
 <div class="stat"><div class="label">TOTAL KREDIT · PENGELUARAN</div><div class="value credit" id="totalCredit">—</div></div>
 </section>
-<section class="panel"><div><strong>Riwayat saldo harian</strong><div class="muted" style="font-size:12px">Laporan menampilkan data settled sampai hari sebelumnya. Data hari berjalan belum masuk laporan dan baru ditambahkan setelah settlement pukul 00.00 WIB berikutnya.</div></div>
+<section class="panel"><div><strong>Riwayat saldo harian</strong><div class="muted" style="font-size:12px">Laporan menampilkan transaksi settled sampai hari sebelumnya serta transaksi hari berjalan dengan status sementara. Saldo berjalan mengikuti perhitungan mutasi pada dashboard Treasury dan difinalisasi pada settlement pukul 00.00 WIB.</div></div>
 <div class="tablewrap"><table><thead><tr><th>Tanggal</th><th>Saldo Awal</th><th>Debit</th><th>Kredit</th><th>Saldo Akhir</th></tr></thead><tbody id="rows"><tr><td colspan="5" class="empty">Memuat laporan…</td></tr></tbody></table></div>
-<div class="notice">Debit adalah uang masuk/pemasukan, sedangkan kredit adalah uang keluar/pengeluaran. Transfer antara kas tunai dan rekening tidak dihitung sebagai debit atau kredit karena tidak mengubah saldo gabungan. Data hari berjalan tidak ditampilkan sebelum settlement. Setiap pukul 00.00 WIB, data hari sebelumnya masuk laporan settled.</div>
+<div class="notice">Debit adalah uang masuk/pemasukan, sedangkan kredit adalah uang keluar/pengeluaran. Transfer antara kas tunai dan rekening tidak dihitung sebagai debit atau kredit karena tidak mengubah saldo gabungan. Baris hari berjalan ditandai SEMENTARA dan belum final. Pada pukul 00.00 WIB, transaksi hari sebelumnya masuk settlement. Saldo akhir berjalan tetap sama dengan saldo mutasi Treasury.</div>
 </section>
 <div class="footer">Laporan ini bersumber dari mutasi Treasury. Zona waktu settlement: Asia/Jakarta (WIB).</div>
 </main>
@@ -71,28 +71,52 @@ const dateLabel=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(Date.
 const safeDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(String(s||''));
 function buildReport(payload){
  const transactions=Array.isArray(payload.transactions)?payload.transactions:[];
- const today=dateNow(), yesterday=new Date(today+'T00:00:00Z');yesterday.setUTCDate(yesterday.getUTCDate()-1);
- // Settlement cutoff: at 00:00 WIB, yesterday is finalized; today's transactions are excluded from the settled report.
+ const today=dateNow(),yesterday=new Date(today+'T00:00:00Z');yesterday.setUTCDate(yesterday.getUTCDate()-1);
+ // Keep the H+1 00:00 WIB settlement boundary, while showing today's ledger movements as provisional.
  const settledThrough=yesterday.toISOString().slice(0,10);
  const valid=transactions.filter(t=>safeDate(t.date)&&t.date<=today&&['income','expense','transfer'].includes(t.type));
- const settled=valid.filter(t=>t.date<=settledThrough);
  const provisional=valid.filter(t=>t.date===today);
- const sum=(list,type)=>list.filter(t=>t.type===type).reduce((s,t)=>s+Number(t.amount||0),0);
- const debitAll=sum(settled,'income'),creditAll=sum(settled,'expense');
+ const amountOf=t=>{const n=Number(t.amount)||0;return Number.isFinite(n)?n:0};
+ const sum=(list,type)=>list.filter(t=>t.type===type).reduce((total,t)=>total+amountOf(t),0);
+ const debitAll=sum(valid,'income'),creditAll=sum(valid,'expense');
  const provisionalDebit=sum(provisional,'income'),provisionalCredit=sum(provisional,'expense');
- const currentBalance=Number(payload.cash||0)+Number(payload.bank||0);
- const allIncome=sum(valid,'income'),allExpense=sum(valid,'expense');
- let balance=currentBalance-allIncome+allExpense;
- if(!valid.length)return {rows:[],debitAll,creditAll,provisionalDebit,provisionalCredit,currentBalance,settledThrough,today};
- const first=settled.map(t=>t.date).sort()[0],endDate=settledThrough,byDate={};
- for(const t of settled){const d=t.date;if(!byDate[d])byDate[d]={debit:0,credit:0};if(t.type==='income')byDate[d].debit+=Number(t.amount||0);if(t.type==='expense')byDate[d].credit+=Number(t.amount||0)}
+
+ // Match Treasury's calculateLedgerAccountBalances() exactly. Missing account values
+ // default to cash there; transfers move between accounts but do not change the total.
+ const ledgerBalances={cash:0,bank:0};
+ for(const t of transactions){
+  const amount=Number(t.amount)||0;
+  if(!Number.isFinite(amount)||amount===0)continue;
+  if(t.type==='transfer'){
+   const from=t.fromAccount,to=t.toAccount;
+   if((from==='cash'||from==='bank')&&(to==='cash'||to==='bank')&&from!==to){
+    ledgerBalances[from]-=amount;
+    ledgerBalances[to]+=amount;
+   }
+   continue;
+  }
+  const account=t.account==='bank'?'bank':'cash';
+  if(t.type==='income')ledgerBalances[account]+=amount;
+  else if(t.type==='expense')ledgerBalances[account]-=amount;
+ }
+ const currentBalance=ledgerBalances.cash+ledgerBalances.bank;
+ if(!valid.length)return {rows:[],debitAll,creditAll,provisionalDebit,provisionalCredit,currentBalance,ledgerBalances,settledThrough,today};
+
+ const first=valid.map(t=>t.date).sort()[0],byDate={};
+ for(const t of valid){
+  const d=t.date;
+  if(!byDate[d])byDate[d]={debit:0,credit:0};
+  if(t.type==='income')byDate[d].debit+=amountOf(t);
+  if(t.type==='expense')byDate[d].credit+=amountOf(t);
+ }
  const rows=[];
- for(let d=new Date(first+'T00:00:00Z');d<=new Date(endDate+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+1)){
+ let balance=0;
+ for(let d=new Date(first+'T00:00:00Z');d<=new Date(today+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+1)){
   const key=d.toISOString().slice(0,10),opening=balance,day=byDate[key]||{debit:0,credit:0};
   balance=opening+day.debit-day.credit;
-  rows.push({date:key,opening,debit:day.debit,credit:day.credit,ending:balance,provisional:false});
+  rows.push({date:key,opening,debit:day.debit,credit:day.credit,ending:balance,provisional:key===today});
  }
- return {rows,debitAll,creditAll,provisionalDebit,provisionalCredit,currentBalance,settledThrough,today};
+ return {rows,debitAll,creditAll,provisionalDebit,provisionalCredit,currentBalance,ledgerBalances,settledThrough,today};
 }
 async function authorizeLSH(){
  const {data:{session},error}=await sb.auth.getSession();
