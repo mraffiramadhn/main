@@ -19,12 +19,16 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           import re
-          html=Path('treasury/index.html').read_text()
-          scripts=re.findall(r'<script\b[^>]*>(.*?)</script>', html, flags=re.I|re.S)
-          Path('/tmp/treasury-inline-scripts').mkdir(exist_ok=True)
-          for i,script in enumerate(scripts):
-              Path(f'/tmp/treasury-inline-scripts/script-{i}.js').write_text(script)
-          print(f'Extracted {len(scripts)} inline scripts')
+          paths=['treasury/index.html','lsh-treasury/index.html']
+          out=Path('/tmp/treasury-inline-scripts')
+          out.mkdir(exist_ok=True)
+          for source in paths:
+              html=Path(source).read_text()
+              scripts=re.findall(r'<script\\b[^>]*>(.*?)</script>', html, flags=re.I|re.S)
+              prefix=source.replace('/','-').replace('.html','')
+              for i,script in enumerate(scripts):
+                  (out/f'{prefix}-{i}.js').write_text(script)
+              print(f'{source}: extracted {len(scripts)} inline scripts')
           PY
           for file in /tmp/treasury-inline-scripts/*.js; do
             echo "Checking $file"
