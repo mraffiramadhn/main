@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'treasury/index.html'
+      - 'lsh-treasury/index.html'
       - '.github/workflows/validate-treasury.yml'
 jobs:
   syntax:
