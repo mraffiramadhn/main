@@ -1814,33 +1814,8 @@ $('exportPdf').onclick=async()=>{
  const transactions=(exportState.transactions||[]).slice().sort(compareTransactionsNewestFirst);
  if(!window.jspdf?.jsPDF){alert('Fitur PDF belum termuat. Periksa koneksi internet lalu muat ulang halaman.');return}
  if(!transactions.length){alert('Belum ada mutasi kas untuk diekspor.');return}
- const includeCreatorEmail=window.confirm('PILIH FORMAT EKSPOR MUTASI KAS\n\nOK = Sertakan email creator transaksi\nBatal = Ekspor tanpa email creator');
- const creatorEmailByTx=new Map();
- if(includeCreatorEmail){
-  try{
-   const pageSize=250;
-   for(let from=0;;from+=pageSize){
-    const {data,error}=await withTimeout(sb.from('treasury_audit_log')
-     .select('actor_email,details,created_at')
-     .order('created_at',{ascending:true})
-     .range(from,from+pageSize-1),15000,'Memuat riwayat email creator');
-    if(error)throw error;
-    for(const entry of data||[]){
-     if(!entry.actor_email)continue;
-     const before=Array.isArray(entry.details?.before?.transactions)?entry.details.before.transactions:[];
-     const after=Array.isArray(entry.details?.after?.transactions)?entry.details.after.transactions:[];
-     const beforeIds=new Set(before.map(tx=>tx.id).filter(Boolean));
-     for(const tx of after){
-      if(tx?.id&&!beforeIds.has(tx.id)&&!creatorEmailByTx.has(tx.id))
-       creatorEmailByTx.set(tx.id,entry.actor_email);
-     }
-    }
-    if(!data||data.length<pageSize)break;
-   }
-  }catch(e){alert('Email creator tidak dapat dimuat. Ekspor dibatalkan agar laporan tidak menampilkan email yang keliru.\n'+(e.message||e));return}
- }
  const {jsPDF}=window.jspdf;
- const doc=new jsPDF({orientation:'landscape',unit:'mm',format:'a4'});
+ const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
  const money=value=>new Intl.NumberFormat('id-ID',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(value)||0);
  const dateLabel=value=>{
   if(!value)return '—';
@@ -1903,20 +1878,31 @@ $('exportPdf').onclick=async()=>{
    t.type==='expense'?money(t.amount):'—',
    t.type==='transfer'?money(t.amount):'—',
    money(balance.opening),
-   money(balance.ending),
-   ...(includeCreatorEmail?[t.adminEmail||creatorEmailByTx.get(t.id)||'Email tidak tersedia']:[])
+   money(balance.ending)
   ];
  });
  doc.autoTable({
-  head:[['No','ID Transaksi','Tanggal','Keterangan','Bendahara','Metode Pembayaran','Pemasukan (Rp)','Pengeluaran (Rp)','Transfer (Rp)','Saldo Awal (Rp)','Saldo Akhir (Rp)',...(includeCreatorEmail?['Email Creator Transaksi']:[])]],
+  head:[['No','ID Transaksi','Tanggal','Keterangan','Bendahara','Akun','Masuk (Rp)','Keluar (Rp)','Transfer (Rp)','Saldo Awal (Rp)','Saldo Akhir (Rp)']],
   body,
   startY:detailY+5,
   theme:'grid',
   margin:{left:8,right:8,top:12,bottom:12},
-  styles:{font:'helvetica',fontSize:6.2,cellPadding:1.4,valign:'middle',lineColor:[205,215,225],lineWidth:0.2,textColor:[40,48,58],overflow:'linebreak'},
-  headStyles:{fillColor:[47,109,176],textColor:[255,255,255],fontStyle:'bold',halign:'center',minCellHeight:12},
-  columnStyles:{0:{cellWidth:8,halign:'center'},1:{cellWidth:22,halign:'center'},2:{cellWidth:18,halign:'center'},3:{cellWidth:32},4:{cellWidth:28},5:{cellWidth:20,halign:'center'},6:{cellWidth:18,halign:'right'},7:{cellWidth:18,halign:'right'},8:{cellWidth:17,halign:'right'},9:{cellWidth:22,halign:'right'},10:{cellWidth:22,halign:'right'},...(includeCreatorEmail?{11:{cellWidth:42,fontSize:5.5}}:{})},
-  didParseCell:data=>{if(data.section==='body'&&(data.column.index>=5)&&data.cell.raw!=='—')data.cell.styles.halign='right'}
+  styles:{font:'helvetica',fontSize:6.0,cellPadding:1.25,valign:'middle',lineColor:[205,215,225],lineWidth:0.2,textColor:[40,48,58],overflow:'linebreak'},
+  headStyles:{fillColor:[47,109,176],textColor:[255,255,255],fontStyle:'bold',halign:'center',fontSize:5.8,minCellHeight:12},
+  columnStyles:{
+   0:{cellWidth:7,halign:'center'},
+   1:{cellWidth:20,halign:'center',fontSize:5.6},
+   2:{cellWidth:17,halign:'center',fontSize:5.6},
+   3:{cellWidth:32,fontSize:5.8},
+   4:{cellWidth:25,fontSize:5.8},
+   5:{cellWidth:16,halign:'center',fontSize:5.6},
+   6:{cellWidth:15,halign:'right'},
+   7:{cellWidth:16,halign:'right'},
+   8:{cellWidth:13,halign:'right'},
+   9:{cellWidth:16,halign:'right'},
+   10:{cellWidth:17,halign:'right'}
+  },
+  didParseCell:data=>{if(data.section==='body'&&data.column.index>=6&&data.cell.raw!=='—')data.cell.styles.halign='right'}
  });
  const pages=doc.internal.getNumberOfPages();
  for(let page=1;page<=pages;page++){
