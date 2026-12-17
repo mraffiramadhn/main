@@ -1812,8 +1812,7 @@ $('exportPdf').onclick=async()=>{
  const chronological=transactions.slice().reverse();
  const totalIncome=transactions.filter(t=>t.type==='income').reduce((sum,t)=>sum+Number(t.amount||0),0);
  const totalExpense=transactions.filter(t=>t.type==='expense').reduce((sum,t)=>sum+Number(t.amount||0),0);
- const endingBalance=Number(exportState.cash||0)+Number(exportState.bank||0);
- const openingBalance=endingBalance-totalIncome+totalExpense;
+ const openingBalance=0;
  const oldestDate=chronological[0]?.date;
  const newestDate=transactions[0]?.date;
  const periodLabel=oldestDate===newestDate?dateLabel(oldestDate):dateLabel(oldestDate)+' s.d. '+dateLabel(newestDate);
