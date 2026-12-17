@@ -1599,19 +1599,34 @@ function startSessionGuard(){
  sessionGuardTimer=setInterval(()=>{verifyTreasurySession()},TREASURY_SESSION_CHECK_MS);
 }
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&currentUser)verifyTreasurySession()});
+function getJwtSessionId(accessToken){
+ try{
+  const part=String(accessToken||'').split('.')[1];
+  if(!part)return null;
+  const normalized=part.replace(/-/g,'+').replace(/_/g,'/');
+  const payload=JSON.parse(atob(normalized+'='.repeat((4-normalized.length%4)%4)));
+  return typeof payload.session_id==='string'&&payload.session_id?payload.session_id:null;
+ }catch(e){return null}
+}
 async function registerTreasurySession(loginSession){
  if(!loginSession?.access_token||!loginSession?.refresh_token)throw new Error('Sesi autentikasi belum tersedia. Silakan ulangi login.');
+ const loginUserId=loginSession.user?.id;
+ const loginSessionId=getJwtSessionId(loginSession.access_token);
+ if(!loginUserId||loginUserId!==currentUser?.id)throw new Error('Identitas sesi login tidak cocok dengan akun yang sedang dibuka.');
+ if(!loginSessionId)throw new Error('Token login tidak memiliki identitas sesi yang valid. Silakan login ulang.');
  let activeSession=loginSession;
  const current=await sb.auth.getSession();
  if(current.error)throw current.error;
- if(!current.data?.session||current.data.session.user?.id!==currentUser?.id){
+ const currentSession=current.data?.session;
+ const currentSessionId=getJwtSessionId(currentSession?.access_token);
+ if(currentSessionId!==loginSessionId){
   const restored=await sb.auth.setSession({access_token:loginSession.access_token,refresh_token:loginSession.refresh_token});
   if(restored.error)throw restored.error;
   activeSession=restored.data.session;
  }else{
-  activeSession=current.data.session;
+  activeSession=currentSession;
  }
- if(!activeSession?.access_token||activeSession.user?.id!==currentUser?.id)throw new Error('Sesi login tidak cocok dengan akun yang sedang dibuka.');
+ if(!activeSession?.access_token||activeSession.user?.id!==loginUserId||getJwtSessionId(activeSession.access_token)!==loginSessionId)throw new Error('Sesi autentikasi belum tersinkron dengan login terbaru. Silakan ulangi login.');
  const response=await fetch(SUPABASE_URL+'/rest/v1/rpc/treasury_register_session',{
   method:'POST',
   headers:{
