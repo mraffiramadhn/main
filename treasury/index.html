@@ -1599,9 +1599,32 @@ function startSessionGuard(){
  sessionGuardTimer=setInterval(()=>{verifyTreasurySession()},TREASURY_SESSION_CHECK_MS);
 }
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&currentUser)verifyTreasurySession()});
-async function registerTreasurySession(){
- const {data,error}=await sb.rpc('treasury_register_session');
- if(error||data!==true)throw error||new Error('Sesi perangkat gagal didaftarkan.');
+async function registerTreasurySession(loginSession){
+ if(!loginSession?.access_token||!loginSession?.refresh_token)throw new Error('Sesi autentikasi belum tersedia. Silakan ulangi login.');
+ let activeSession=loginSession;
+ const current=await sb.auth.getSession();
+ if(current.error)throw current.error;
+ if(!current.data?.session||current.data.session.user?.id!==currentUser?.id){
+  const restored=await sb.auth.setSession({access_token:loginSession.access_token,refresh_token:loginSession.refresh_token});
+  if(restored.error)throw restored.error;
+  activeSession=restored.data.session;
+ }else{
+  activeSession=current.data.session;
+ }
+ if(!activeSession?.access_token||activeSession.user?.id!==currentUser?.id)throw new Error('Sesi login tidak cocok dengan akun yang sedang dibuka.');
+ const response=await fetch(SUPABASE_URL+'/rest/v1/rpc/treasury_register_session',{
+  method:'POST',
+  headers:{
+   apikey:SUPABASE_PUBLISHABLE_KEY,
+   Authorization:'Bearer '+activeSession.access_token,
+   'Content-Type':'application/json'
+  },
+  body:'{}',
+  cache:'no-store'
+ });
+ const result=await response.json().catch(()=>null);
+ if(!response.ok)throw new Error(result?.message||result?.hint||('Pendaftaran sesi ditolak (HTTP '+response.status+').'));
+ if(result!==true)throw new Error('Supabase tidak mengonfirmasi pendaftaran sesi perangkat.');
  startSessionGuard();
  return true;
 }
@@ -1618,7 +1641,7 @@ async function performLogin(){
   const role=await withTimeout(checkUserRole(currentUser),5000,'Pemeriksaan role');
   isSuperadmin=role==='superadmin';isViewer=role==='viewer';isEditor=role==='superadmin'||(role==='admin'&&await withTimeout(checkEditor(currentUser),5000,'Pemeriksaan editor'));
   if(!isEditor&&!isViewer){setStatus('authStatus','Akun berhasil login, tetapi belum memiliki role Treasury.');await sb.auth.signOut({scope:'local'});currentUser=null;isSuperadmin=false;isViewer=false;updateAccess();return}
-  await withTimeout(registerTreasurySession(),5000,'Pendaftaran sesi');
+  await withTimeout(registerTreasurySession(data.session),5000,'Pendaftaran sesi');
   setAuthView(true);updateAccess();setStatus('authStatus',isViewer?'Login perangkat kelas berhasil. Sesi berlaku maksimal 12 jam.':'Login berhasil. Sesi berlaku maksimal 12 jam.');
   $('loginBox').classList.remove('open');
   const loadedOk=await loadState();if(!loadedOk){setAuthView(false);await sb.auth.signOut({scope:'local'});currentUser=null;isEditor=false;isSuperadmin=false;isCashier=false;isViewer=false;setStatus('authStatus','Data Treasury belum berhasil dimuat. Silakan login kembali.');return}const weeksChanged=ensureUpcomingWeeks();const idsChanged=ensureTransactionIds();if(weeksChanged||idsChanged)await persist();else render();
